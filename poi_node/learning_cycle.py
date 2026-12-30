@@ -42,7 +42,7 @@ class LearningCycle:
             raise ValueError('invalid evidence review')
         return self.journal.publish(str(uuid.uuid4()),namespace,'evaluator','evidence-review',{'subject':subject,'source_ref':source_ref,'reviewer':reviewer,'decision':decision})
     def request_consolidation(self,working_id,reviewer,evidence_ref,approved=False):
-        if self.governance is not None:raise PermissionError('governance enabled; use governance.promote with a signed approval')
+        if self.governance is not None:raise PermissionError('governance enabled; use governance.apply with a signed approval')
         if not approved:raise PermissionError('authenticated approval required at host boundary')
         # Prototype flag only; enable_governance replaces it with signature checks.
         return self.memory.consolidate(working_id,reviewer,evidence_ref,approved=True)

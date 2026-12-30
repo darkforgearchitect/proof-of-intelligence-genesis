@@ -1,4 +1,4 @@
-"""Operator CLI for governed memory promotion. Local files only; no network access.
+"""Operator CLI for governed long-term memory. Local files only; no network access.
 
 Exit codes: 0 success, 1 refused or failed integrity check, 2 usage error.
 """
@@ -96,19 +96,34 @@ def cmd_preserve(args, service):
     return service.vault.preserve(args.file)
 
 
-def cmd_request(args, service):
-    request = service.request(args.working_id, args.evidence)
+def save_request(args, request):
     return {**write_json(args.out, request), 'digest': request_digest(request), 'request': request}
 
 
-def cmd_promote(args, service):
+def cmd_request(args, service):
+    return save_request(args, service.request_promotion(args.working_id, args.evidence))
+
+
+def cmd_request_correction(args, service):
+    return save_request(args, service.request_correction(args.working_id, args.evidence, args.reason))
+
+
+def cmd_request_invalidation(args, service):
+    return save_request(args, service.request_invalidation(args.namespace, args.subject, args.evidence, args.reason))
+
+
+def cmd_history(args, service):
+    return service.ledger.history(args.namespace, args.subject)
+
+
+def cmd_apply(args, service):
     request, approval = read_json(args.request), read_json(args.approval)
     payload = approval['payload']
     registered = service.runtime.db.execute('SELECT 1 FROM approvals WHERE id=?', (payload['approval_id'],)).fetchone()
     if registered is None:
         with suppress(sqlite3.IntegrityError):  # another process registered it first
             service.runtime.register_approval(payload, approval['signature'])
-    return service.promote(request, [read_json(path) for path in args.attestation], payload['approval_id'])
+    return service.apply(request, [read_json(path) for path in args.attestation], payload['approval_id'])
 
 
 def cmd_recover(args, service):
@@ -137,7 +152,7 @@ def cmd_check(args, service):
 
 
 def build_parser():
-    parser = argparse.ArgumentParser(prog='python -m poi_node.governance_cli', description='Governed memory promotion')
+    parser = argparse.ArgumentParser(prog='python -m poi_node.governance_cli', description='Governed long-term memory')
     parser.add_argument('--state', default='private-poi-state', help='state directory (keep outside Git)')
     parser.add_argument('--quorum', type=int, default=2, help='minimum independent evaluators (>=2)')
     commands = parser.add_subparsers(dest='command', required=True)
@@ -156,14 +171,19 @@ def build_parser():
     add('identities', cmd_identities, 'list enrolled identities')
     add('observe', cmd_observe, 'store a working memory', 'namespace', 'session', 'subject', 'content').add_argument('--ttl', type=int, default=86400)
     add('preserve', cmd_preserve, 'copy an evidence file into the vault', 'file')
-    command = add('request', cmd_request, 'write a promotion request', 'out')
-    command.add_argument('--working-id', type=int, required=True)
-    command.add_argument('--evidence', action='append', required=True, help='vault SHA-256; repeatable')
+    add('history', cmd_history, 'show every ledger event for a subject', 'namespace', 'subject')
+    promotion = add('request', cmd_request, 'ask to store a working memory long-term', 'out')
+    correction = add('request-correction', cmd_request_correction, 'ask to replace a long-term claim', 'out', 'reason')
+    invalidation = add('request-invalidation', cmd_request_invalidation, 'ask to retire a long-term claim', 'out', 'reason', 'namespace', 'subject')
+    for command in (promotion, correction):
+        command.add_argument('--working-id', type=int, required=True)
+    for command in (promotion, correction, invalidation):
+        command.add_argument('--evidence', action='append', required=True, help='vault SHA-256; repeatable')
     add('attest', cmd_attest, 'sign a request as an evaluator', 'request', 'id', 'key', 'out', stateless=True)
     add('approve', cmd_approve, 'sign a request as the owner', 'request', 'id', 'key', 'out', stateless=True).add_argument('--ttl', type=int, default=3600)
-    add('promote', cmd_promote, 'verify signatures and promote', 'request', 'approval').add_argument('--attestation', action='append', required=True, help='repeatable')
-    add('recover', cmd_recover, 'finish interrupted promotions')
-    add('audit', cmd_audit, 'check ledger, promotions and evidence')
+    add('apply', cmd_apply, 'verify signatures and apply a request', 'request', 'approval').add_argument('--attestation', action='append', required=True, help='repeatable')
+    add('recover', cmd_recover, 'finish interrupted requests')
+    add('audit', cmd_audit, 'check ledger, applied requests and evidence')
     add('checkpoint', cmd_checkpoint, 'sign the current ledger head', 'id', 'key', 'node', 'out')
     add('check', cmd_check, 'check a checkpoint against the ledger', 'file')
     return parser

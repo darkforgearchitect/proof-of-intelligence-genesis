@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from poi_node import governance_cli
 from poi_node.adaptive_cycle import AdaptiveLearningCycle
 from poi_node.dual_memory import DualMemory
-from poi_node.forged_memory import ForgedMemoryLedger
+from poi_node.forged_memory import ForgedMemoryLedger, LedgerConflict
 from poi_node.governed_promotion import PromotionService, attestation_message, experiment_digest, request_digest
 from poi_node.runtime_v2 import GovernanceRuntime
 from poi_node.trust import ArtifactVault, EvaluatorRegistry, canonical, checkpoint_matches_ledger, sign_checkpoint
@@ -52,7 +52,7 @@ class GovernedCase(unittest.TestCase):
         self.artifact = self.vault.preserve(self.root/'evidence.txt')['sha256']
 
     def make_request(self, subject='topic', content='claim'):
-        return self.service.request(self.memory.remember_short('genesis', 's', subject, content), [self.artifact])
+        return self.service.request_promotion(self.memory.remember_short('genesis', 's', subject, content), [self.artifact])
 
     def attest(self, request, *names):
         return [{'evaluator_id': n, 'decision': 'supported', 'signature': signed(self.keys[n], attestation_message(request, n))} for n in names]
@@ -73,9 +73,9 @@ class GovernedCase(unittest.TestCase):
 class PromotionTests(GovernedCase):
     def test_promotes_once_with_provenance(self):
         request, attestations, approval = self.ready()
-        result = self.service.promote(request, attestations, approval)
+        result = self.service.apply(request, attestations, approval)
         self.assertEqual(result['state'], 'committed')
-        self.assertEqual(self.service.promote(request, attestations, approval), result)
+        self.assertEqual(self.service.apply(request, attestations, approval), result)
         event = self.memory.recall_long('genesis', 'topic')
         self.assertEqual((event['claim'], event['reviewer']), ('claim', 'owner'))
         self.assertEqual(json.loads(event['evidence']), {'artifacts': [self.artifact], 'approval_id': approval, 'evaluators': ['eval-a', 'eval-b']})
@@ -90,40 +90,43 @@ class PromotionTests(GovernedCase):
         for bad in ([], attestations[:1], attestations[:1] * 2, self.attest(other, 'eval-a', 'eval-b'),
                     attestations[:1] + [{'evaluator_id': 'eval-b', 'decision': 'supported'}, None]):
             with self.subTest(bad=bad), self.assertRaises(PermissionError):
-                self.service.promote(request, bad, approval)
+                self.service.apply(request, bad, approval)
         self.assertEqual(self.pending_approvals(), 1)
-        self.assertEqual(self.service.promote(request, attestations, approval)['state'], 'committed')
+        self.assertEqual(self.service.apply(request, attestations, approval)['state'], 'committed')
 
     def test_owner_cannot_count_towards_quorum(self):
         request, _, approval = self.ready()
         with self.assertRaises(PermissionError):
-            self.service.promote(request, self.attest(request, 'eval-a', 'owner'), approval)
+            self.service.apply(request, self.attest(request, 'eval-a', 'owner'), approval)
 
     def test_approval_for_another_request_is_refused(self):
         request, attestations, _ = self.ready()
         approval = self.approve(request_digest(self.make_request('other')), 'approval-2')
         with self.assertRaises(PermissionError):
-            self.service.promote(request, attestations, approval)
+            self.service.apply(request, attestations, approval)
 
     def test_altered_request_or_evidence_is_refused(self):
         request, attestations, approval = self.ready()
         with self.assertRaises(ValueError):
-            self.service.promote({**request, 'content_sha256': '0' * 64}, attestations, approval)
+            self.service.apply({**request, 'content_sha256': '0' * 64}, attestations, approval)
         with self.assertRaises(ValueError):
-            self.service.request(request['working_id'], ['f' * 64])
+            self.service.request_promotion(request['working_id'], ['f' * 64])
         (self.vault.root/self.artifact).write_text('edited')
         with self.assertRaises(ValueError):
-            self.service.promote(request, attestations, approval)
+            self.service.apply(request, attestations, approval)
         self.assertEqual(self.pending_approvals(), 1)
 
     def test_existing_long_term_memory_is_not_overwritten(self):
+        args = self.ready()
         self.memory.permanent.forge('genesis', 'topic', 'earlier', 'reviewer')
-        with self.assertRaises(ValueError):
-            self.service.promote(*self.ready())
+        with self.assertRaises(LedgerConflict):
+            self.service.apply(*args)
+        with self.assertRaises(LedgerConflict):
+            self.make_request()
         self.assertEqual(self.pending_approvals(), 1)
 
     def test_audit_detects_lost_evidence(self):
-        self.service.promote(*self.ready())
+        self.service.apply(*self.ready())
         (self.vault.root/self.artifact).unlink()
         audit = self.service.audit()
         self.assertFalse(audit['ok'])
@@ -134,7 +137,7 @@ class RecoveryTests(GovernedCase):
     def crash_at(self, target, method):
         args = self.ready()
         with mock.patch.object(target, method, side_effect=Crash), self.assertRaises(Crash):
-            self.service.promote(*args)
+            self.service.apply(*args)
         return args
 
     def test_recovers_from_a_crash_at_each_write(self):
@@ -162,7 +165,7 @@ class RecoveryTests(GovernedCase):
                 self.assertEqual(self.service.recover()[0]['state'], 'rejected')
                 self.assertIsNone(self.memory.recall_long('genesis', 'topic'))
                 with self.assertRaises(PermissionError):
-                    self.service.promote(*args)
+                    self.service.apply(*args)
 
     def test_recovery_rejects_edited_intent(self):
         self.crash_at(ForgedMemoryLedger, 'forge')
@@ -182,6 +185,101 @@ class RecoveryTests(GovernedCase):
         event = self.memory.consolidate(mid, 'reviewer', 'source-1', approved=True)
         self.assertEqual(self.memory.recall_long('genesis', 'topic')['evidence'], 'source-1')
         self.assertEqual((event, self.memory.verify_long()['entries']), (1, 1))
+
+
+class AmendmentTests(GovernedCase):
+    def setUp(self):
+        super().setUp()
+        self.original = self.memory.permanent.forge('genesis', 'topic', 'wrong', 'reviewer')
+
+    def correction(self, content='right'):
+        mid = self.memory.remember_short('genesis', 's', 'topic', content)
+        return self.service.request_correction(mid, [self.artifact], 'contradicted by measurement')
+
+    def invalidation(self):
+        return self.service.request_invalidation('genesis', 'topic', [self.artifact], 'source retracted')
+
+    def authorized(self, request):
+        digest = request_digest(request)
+        return request, self.attest(request, 'eval-a', 'eval-b'), self.approve(digest, 'approval-' + digest)
+
+    def test_correction_replaces_claim_and_keeps_history(self):
+        args = self.authorized(self.correction())
+        result = self.service.apply(*args)
+        self.assertEqual(self.service.apply(*args), result)
+        history = self.memory.permanent.history('genesis', 'topic')
+        self.assertEqual([(e['action'], e['claim'], e['target_id']) for e in history],
+                         [('forge', 'wrong', None), ('invalidate', 'wrong', self.original), ('correct', 'right', history[1]['id'])])
+        self.assertTrue(all(e['reason'].endswith(' contradicted by measurement') and e['reviewer'] == 'owner' for e in history[1:]))
+        self.assertEqual(json.loads(history[2]['evidence'])['evaluators'], ['eval-a', 'eval-b'])
+        self.assertEqual(self.memory.recall_long('genesis', 'topic')['id'], result['event_id'])
+        self.assertTrue(self.service.audit()['ok'])
+
+    def test_corrections_chain(self):
+        for claim in ('right', 'more precise'):
+            self.assertEqual(self.service.apply(*self.authorized(self.correction(claim)))['state'], 'committed')
+        self.assertEqual(self.memory.recall_long('genesis', 'topic')['claim'], 'more precise')
+        self.assertTrue(self.service.audit()['ok'])
+
+    def test_invalidation_retires_claim_and_subject_can_be_promoted_again(self):
+        self.service.apply(*self.authorized(self.invalidation()))
+        self.assertIsNone(self.memory.recall_long('genesis', 'topic'))
+        with self.assertRaises(LedgerConflict):
+            self.invalidation()
+        self.assertEqual(self.service.apply(*self.authorized(self.make_request()))['state'], 'committed')
+        self.assertTrue(self.service.audit()['ok'])
+
+    def test_request_is_bound_to_the_claim_it_targets(self):
+        stale = self.authorized(self.invalidation())
+        self.service.apply(*self.authorized(self.correction()))
+        with self.assertRaises(LedgerConflict):
+            self.service.apply(*stale)
+        self.assertEqual(self.pending_approvals(), 1)
+        self.assertEqual(self.memory.recall_long('genesis', 'topic')['claim'], 'right')
+
+    def test_unauthorized_or_altered_amendments_change_nothing(self):
+        request, attestations, approval = self.authorized(self.correction())
+        for bad in ({**request, 'reason': 'other'}, {**request, 'target_hash': '0' * 64}, {**request, 'extra': 1},
+                    {**request, 'format': 'poi-promotion-v1'}, {**request, 'reason': ' '}):
+            with self.subTest(bad=bad), self.assertRaises((ValueError, PermissionError)):
+                self.service.apply(bad, attestations, approval)
+        with self.assertRaises(PermissionError):
+            self.service.apply(request, attestations[:1], approval)
+        with self.assertRaises(ValueError):
+            self.correction('wrong')  # repeats the current claim
+        self.assertEqual((self.memory.verify_long()['entries'], self.pending_approvals()), (1, 1))
+
+    def test_recovers_amendments_from_a_crash_at_each_write(self):
+        for build, entries in ((self.correction, 3), (self.invalidation, 2)):
+            for target, method in ((ForgedMemoryLedger, 'amend'), (PromotionService, '_close')):
+                with self.subTest(build=build.__name__, method=method):
+                    self.setUp()
+                    args = self.authorized(build())
+                    with mock.patch.object(target, method, side_effect=Crash), self.assertRaises(Crash):
+                        self.service.apply(*args)
+                    self.assertEqual([r['state'] for r in self.service.recover()], ['committed'])
+                    self.assertEqual(self.memory.verify_long()['entries'], entries)
+                    self.assertTrue(self.service.audit()['ok'])
+
+    def test_correction_is_atomic(self):
+        args = self.authorized(self.correction())
+        append = ForgedMemoryLedger._append
+        def crash_on_correct(ledger, namespace, subject, action, *rest):
+            if action == 'correct':
+                raise Crash
+            return append(ledger, namespace, subject, action, *rest)
+        with mock.patch.object(ForgedMemoryLedger, '_append', crash_on_correct), self.assertRaises(Crash):
+            self.service.apply(*args)
+        self.assertEqual(self.memory.recall_long('genesis', 'topic')['claim'], 'wrong')
+        self.assertEqual(self.service.recover()[0]['state'], 'committed')
+
+    def test_recovery_rejects_target_changed_meanwhile(self):
+        args = self.authorized(self.correction())
+        with mock.patch.object(ForgedMemoryLedger, 'amend', side_effect=Crash), self.assertRaises(Crash):
+            self.service.apply(*args)
+        self.memory.permanent.invalidate(self.original, 'other', 'other', 'reviewer')
+        self.assertEqual(self.service.recover()[0]['state'], 'rejected')
+        self.assertEqual(self.memory.verify_long()['entries'], 2)
 
 
 class IdentityTests(GovernedCase):
@@ -260,8 +358,8 @@ class LearningCycleTests(GovernedCase):
             with self.assertRaises(PermissionError):
                 adaptive.queue_reviewed_experiment({**proposal, 'objective': 'something else'}, approval_id=approval)
             self.assertEqual(adaptive.queue_reviewed_experiment(proposal, approval_id=approval)['state'], 'queued')
-            request = service.request(observed['working_id'], [self.artifact])
-            result = service.promote(request, self.attest(request, 'eval-a', 'eval-b'), self.approve(request_digest(request)))
+            request = service.request_promotion(observed['working_id'], [self.artifact])
+            result = service.apply(request, self.attest(request, 'eval-a', 'eval-b'), self.approve(request_digest(request)))
             self.assertEqual(result['state'], 'committed')
 
 
@@ -289,13 +387,21 @@ class CliTests(unittest.TestCase):
             # An unused approval that expires must not block a fresh one for the same request.
             self.run_cli('approve', '--request', root/'request.json', '--id', 'owner', '--key', root/'owner.pem', '--out', root/'expiring.json', '--ttl', '60')
             both = ['--attestation', root/'eval-a.json', '--attestation', root/'eval-b.json']
-            self.run_cli('promote', '--request', root/'request.json', '--approval', root/'expiring.json', *both[:2], code=1)
+            self.run_cli('apply', '--request', root/'request.json', '--approval', root/'expiring.json', *both[:2], code=1)
             with contextlib.closing(sqlite3.connect(root/'state'/'runtime.db')) as db, db:
                 db.execute('UPDATE approvals SET expires_at=1')
-            self.run_cli('promote', '--request', root/'request.json', '--approval', root/'expiring.json', *both, code=1)
-            promote = ['promote', '--request', root/'request.json', '--approval', root/'approval.json', '--attestation', root/'eval-a.json']
+            self.run_cli('apply', '--request', root/'request.json', '--approval', root/'expiring.json', *both, code=1)
+            promote = ['apply', '--request', root/'request.json', '--approval', root/'approval.json', '--attestation', root/'eval-a.json']
             self.assertEqual(self.run_cli(*promote, code=1)['type'], 'PermissionError')
             self.assertEqual(self.run_cli(*promote, '--attestation', root/'eval-b.json')['state'], 'committed')
+            fix = self.run_cli('observe', '--namespace', 'genesis', '--session', 's', '--subject', 'topic', '--content', 'better claim')['working_id']
+            self.run_cli('request-correction', '--working-id', fix, '--evidence', artifact, '--reason', 'new data', '--out', root/'fix.json')
+            for name in ('eval-a', 'eval-b'):
+                self.run_cli('attest', '--request', root/'fix.json', '--id', name, '--key', root/f'{name}.pem', '--out', root/f'fix-{name}.json')
+            self.run_cli('approve', '--request', root/'fix.json', '--id', 'owner', '--key', root/'owner.pem', '--out', root/'fix-approval.json')
+            self.run_cli('apply', '--request', root/'fix.json', '--approval', root/'fix-approval.json', '--attestation', root/'fix-eval-a.json', '--attestation', root/'fix-eval-b.json')
+            self.assertEqual([e['action'] for e in self.run_cli('history', '--namespace', 'genesis', '--subject', 'topic')], ['forge', 'invalidate', 'correct'])
+            self.run_cli('request-invalidation', '--namespace', 'genesis', '--subject', 'topic', '--evidence', artifact, '--reason', 'withdrawn', '--out', root/'retire.json')
             self.assertTrue(self.run_cli('audit')['ok'])
             self.assertEqual(self.run_cli('recover'), [])
             self.run_cli('checkpoint', '--id', 'eval-a', '--key', root/'eval-a.pem', '--node', 'node', '--out', root/'checkpoint.json')

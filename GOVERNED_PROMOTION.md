@@ -1,15 +1,23 @@
-# PoI Governed Promotion v0.5
+# PoI Governed Long-Term Memory v0.5
 
-Moves a working memory into the append-only forged ledger only when **all** of these hold:
+Promotes, corrects or invalidates claims in the append-only forged ledger only when **all** of these hold:
 
 - at least two distinct active evaluators signed the exact request (distinct by id *and* by key);
 - an active identity with the `owner` role signed a single-use, expiring approval of that request's digest;
 - every cited evidence artifact is in the private vault and still matches its SHA-256;
-- the working memory still matches the request, and the subject has no active long-term memory.
+- the request still fits the current state: its working memory is unchanged, and its subject has no active claim (promotion) or still has the exact claim it targets (correction, invalidation).
 
-This proves who authorized a promotion and which bytes they cited. It does **not** prove the claim is true, or that two keys belong to two independent people.
+This proves who authorized a change and which bytes they cited. It does **not** prove the claim is true, or that two keys belong to two independent people.
 
-## Request
+## Requests
+
+| Format | Effect | Extra fields |
+|---|---|---|
+| `poi-promotion-v1` | store a new claim | `working_id`, `content_sha256` |
+| `poi-correction-v1` | replace the active claim | the above, plus `target_id`, `target_hash`, `reason` |
+| `poi-invalidation-v1` | retire the active claim | `target_id`, `target_hash`, `reason` |
+
+`target_hash` is the ledger event hash of the claim being replaced, so signatures collected against one claim cannot be used on a later one. A correction appends its invalidation and its replacement in one transaction, and the old claim stays in the history.
 
 ```json
 {"format": "poi-promotion-v1", "working_id": 1, "namespace": "genesis", "subject": "topic",
@@ -20,12 +28,12 @@ This proves who authorized a promotion and which bytes they cited. It does **not
 
 ## Crash recovery
 
-Three SQLite files cannot commit together, so promotion records its intent first:
+Three SQLite files cannot commit together, so a change records its intent first:
 
 | Step | Database | Write |
 |---|---|---|
 | 1 | `runtime.db` | approval used + `authorized` intent, in one transaction |
-| 2 | `forged.db` | event appended, idempotent on the request digest |
+| 2 | `forged.db` | events appended in one transaction, idempotent on the request digest |
 | 3 | `working.db`, `runtime.db` | memory marked, intent `committed`, claim text cleared from the intent |
 
 After an interruption run `recover`. It re-verifies the signatures before appending, so an identity revoked in between moves the intent to `rejected`. A rejected request is final: observe the claim again to start over. The claim is held in `runtime.db` in plain text between steps 1 and 3.
@@ -50,7 +58,13 @@ poi request --working-id 1 --evidence SHA256 --out request.json
 poi attest --request request.json --id eval-a --key "$dir\eval-a.pem" --out a.json
 poi attest --request request.json --id eval-b --key "$dir\eval-b.pem" --out b.json
 poi approve --request request.json --id owner --key "$dir\owner.pem" --out approval.json
-poi promote --request request.json --approval approval.json --attestation a.json --attestation b.json
+poi apply --request request.json --approval approval.json --attestation a.json --attestation b.json
+
+# Correct or retire a claim, then attest, approve and apply as above
+poi history --namespace genesis --subject topic
+poi observe --namespace genesis --session s1 --subject topic --content 'corrected text'
+poi request-correction --working-id 2 --evidence SHA256 --reason 'new measurement' --out fix.json
+poi request-invalidation --namespace genesis --subject topic --evidence SHA256 --reason 'source retracted' --out retire.json
 
 # Operations
 poi recover
@@ -79,5 +93,5 @@ Exit code is 0 on success, 1 when refused or an integrity check fails, 2 for bad
 
 - Anyone who can write to the registry can enroll identities. Protect the state directory with OS permissions.
 - Code in the same process can still call `DualMemory.consolidate` or the ledger directly. This is a governance record, not a sandbox.
-- Governed promotion covers new subjects. Invalidation and correction are not yet signature-gated.
+- A request carries the hash of a claim, not its text. Give signers the claim and evidence separately, and have them check the hashes before signing.
 - Private keys are unencrypted PEM files, and hardware-backed signing is not implemented.
