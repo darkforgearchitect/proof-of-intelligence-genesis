@@ -24,6 +24,7 @@ Build a portable intelligence-support layer that can **observe, remember, retrie
 | Governed long-term memory | Signed promotion, correction and invalidation: owner approval, evaluator quorum, vault evidence checks, crash recovery and audit ([guide](GOVERNED_PROMOTION.md)) | Proves authorization, not truth; same-process code can bypass it |
 | Runtime v2 governance | Ed25519 approvals, evaluator quorum, owner/evaluator roles and revocation | Enrollment relies on a trusted local administrator |
 | Runtime v2 benchmarks | Bounded deterministic expected/actual scoring | Not a general AI evaluation sandbox |
+| Encrypted backups | One authenticated file per backup, taken while running, with test restores ([guide](BACKUP.md)) | Full copies only; you store the key and remove old files |
 | Live dashboard | Read-only React console with per-run access token, live ledger, integrity checks and alerts ([guide](DASHBOARD.md)) | This computer only; needs Node.js once to build |
 | Runtime v2 telemetry | Read-only localhost JSON endpoint | Unauthenticated; the live dashboard supersedes it |
 | Polyglot examples | Rust, Go, PostgreSQL, React/TS, Cirq/QASM, NASM, Yul, Huff | Reference components, not end-to-end production services |
@@ -104,6 +105,7 @@ Open `http://127.0.0.1:8772/telemetry` locally. The endpoint is read-only, local
 - `tests/`: unit-test definitions and regression checks.
 - `polyglot/`: independent Rust, Go, PostgreSQL, React/TypeScript, Cirq/OpenQASM, NASM, Yul, and Huff reference examples.
 - `GOVERNED_PROMOTION.md`: signed memory promotion, correction, invalidation, recovery, audit and operator CLI.
+- `BACKUP.md`: encrypted backup, verification and restore.
 - `RUNTIME_V2.md`: signed approval and evaluation contracts.
 - `ADAPTIVE_CYCLE.md`, `REGRESSION_RECOVERY.md`: learning and performance monitoring.
 - `DUAL_MEMORY.md`, `FORGED_MEMORY_LEDGER.md`: memory retention and correction policies.
@@ -128,7 +130,7 @@ Source modules and tests are committed, but complete live integration, productio
 
 1. Add independent evidence-content review and publish checkpoints to an external anchor.
 2. Implement isolated, authorized benchmark workers with genuine held-out evaluation datasets.
-3. Add secure backups and semantic retrieval.
+3. Add semantic retrieval.
 4. Run reproducible integration tests across the Python, Rust, Go, and PostgreSQL layers.
 
 ## Contributing

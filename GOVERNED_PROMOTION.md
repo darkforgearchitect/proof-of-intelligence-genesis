@@ -75,6 +75,8 @@ poi check --file checkpoint.json
 poi revoke --id eval-a --reason 'key rotation'
 ```
 
+To back up and restore this state, see [BACKUP.md](BACKUP.md).
+
 Exit code is 0 on success, 1 when refused or an integrity check fails, 2 for bad usage.
 
 `check` accepts a ledger that has grown since the checkpoint and fails if signed history was truncated or rewritten, including by a rewrite whose own hash chain is valid. That protection only holds if checkpoints are stored somewhere the ledger's administrator cannot change.

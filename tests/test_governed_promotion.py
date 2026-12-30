@@ -62,9 +62,9 @@ class GovernedCase(unittest.TestCase):
         self.runtime.register_approval(payload, signed(self.keys[signer], canonical(payload)))
         return name
 
-    def ready(self, **kwargs):
+    def ready(self, name='approval', **kwargs):
         request = self.make_request(**kwargs)
-        return request, self.attest(request, 'eval-a', 'eval-b'), self.approve(request_digest(request))
+        return request, self.attest(request, 'eval-a', 'eval-b'), self.approve(request_digest(request), name)
 
     def pending_approvals(self):
         return self.runtime.telemetry()['pending_approvals']

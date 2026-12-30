@@ -23,7 +23,7 @@ Publish `checkpoint-public.json` to an **independently administered** immutable/
 
 ## Private artifact vault
 
-`ArtifactVault('/secure/outside-repository/artifacts').preserve('/path/to/evidence')` copies bytes into a restricted, content-addressed local directory and returns SHA-256/size metadata. It does **not** encrypt at rest. Use OS disk encryption and restricted access; back up the vault separately. Never upload sensitive research artifacts or keys to GitHub. Public commits may contain only non-sensitive hashes and approved redacted descriptions.
+`ArtifactVault('/secure/outside-repository/artifacts').preserve('/path/to/evidence')` copies bytes into a restricted, content-addressed local directory and returns SHA-256/size metadata. It does **not** encrypt at rest. Use OS disk encryption and restricted access; [BACKUP.md](BACKUP.md) covers encrypted backups of the vault and databases. Never upload sensitive research artifacts or keys to GitHub. Public commits may contain only non-sensitive hashes and approved redacted descriptions.
 
 ## Limitations
 

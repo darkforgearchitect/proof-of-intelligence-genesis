@@ -28,6 +28,6 @@ with MemoryStore('genesis-memory.db') as store:
 3. Add semantic retrieval beside keyword search, conflict resolution and citation spans.
 4. Connect benchmark outcomes to learning proposals with held-out regression tests.
 5. Introduce constrained research workers with budgets, rate limits and human-reviewed tool permissions.
-6. Add secure backup, signed external checkpoint anchoring and distributed verification.
+6. Add signed external checkpoint anchoring and distributed verification.
 
 This is a learning **planning and retrieval** component, not autonomous intelligence or proof that stored claims are true.

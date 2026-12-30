@@ -12,6 +12,7 @@ import time
 import uuid
 from contextlib import contextmanager, suppress
 from pathlib import Path
+from .backup import create_backup, create_backup_key, restore_backup, verify_backup
 from .dual_memory import DualMemory
 from .governed_promotion import PromotionService, attestation_message, request_digest
 from .runtime_v2 import GovernanceRuntime
@@ -67,6 +68,23 @@ def cmd_approve(args):
     payload = {'format': 'poi-approval-v1', 'approval_id': str(uuid.uuid4()), 'subject_hash': digest,
                'owner_id': args.id, 'expires_at': int(time.time()) + args.ttl}
     return write_json(args.out, {'payload': payload, 'signature': sign(args.key, canonical(payload))})
+
+
+# Backup commands do not open the state directory for normal use, which could create or migrate it.
+def cmd_backup_keygen(args):
+    return {'backup_key_path': args.key, 'key_id': create_backup_key(args.key)}
+
+
+def cmd_backup(args):
+    return create_backup(args.state, args.key, args.to)
+
+
+def cmd_backup_verify(args):
+    return verify_backup(args.file, args.key)
+
+
+def cmd_restore(args):
+    return restore_backup(args.file, args.key, args.to)
 
 
 def cmd_enroll(args, service):
@@ -194,6 +212,10 @@ def build_parser():
     add('audit', cmd_audit, 'check ledger, applied requests and evidence')
     add('checkpoint', cmd_checkpoint, 'sign the current ledger head', 'id', 'key', 'node', 'out')
     add('check', cmd_check, 'check a checkpoint against the ledger', 'file')
+    add('backup-keygen', cmd_backup_keygen, 'create a backup encryption key', 'key', stateless=True)
+    add('backup', cmd_backup, 'write an encrypted backup into a directory', 'key', 'to', stateless=True)
+    add('backup-verify', cmd_backup_verify, 'test that a backup restores', 'file', 'key', stateless=True)
+    add('restore', cmd_restore, 'restore a backup into a new directory', 'file', 'key', 'to', stateless=True)
     return parser
 
 
