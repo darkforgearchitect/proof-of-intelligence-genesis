@@ -1,0 +1,14 @@
+{
+  "name": "DeepML Proof of Intelligence Genesis",
+  "version": "0.1.0",
+  "node_role": "evidence_ledger",
+  "network_enabled": false,
+  "automatic_replication": false,
+  "automatic_deployment": false,
+  "storage": "sqlite",
+  "evidence": "sha256",
+  "integrity": "append_only_hash_chain",
+  "human_review_required_for_claims": true,
+  "capabilities": ["record", "verify", "report"],
+  "future_adapters": ["firebase", "cloudflare", "fly_io"]
+}
