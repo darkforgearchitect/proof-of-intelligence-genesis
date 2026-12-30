@@ -1,34 +1,127 @@
-# Proof of Intelligence | Genesis Node
+# Proof of Intelligence (PoI) | Genesis Cognitive Runtime
 
-Standalone, local-first Proof of Intelligence (PoI) development seed for D4RKF0RGE / DeepML.
+**D4RKF0RGE / DeepML** · Local-first, evidence-governed AI memory and evaluation research platform.
 
-**PoI means verifiable evidence of benchmark performance. It is not proof of consciousness, AGI, or correctness of research claims.**
+> **Research status:** PoI is a developing software framework for durable memory, reproducible evaluation, and governed learning. It does **not** prove consciousness, AGI, subjective experience, or the truth of claims merely because they were recorded or signed. Implementations below are prototypes unless explicitly stated otherwise.
 
-## Windows PowerShell quickstart
+## Vision
+
+Build a portable intelligence-support layer that can **observe, remember, retrieve, question, evaluate, correct, and measure improvements** across cooperating AI systems. Every consequential memory promotion or external execution should require evidence, provenance, and authenticated human governance.
+
+## Capabilities at a glance
+
+| Subsystem | Current foundation | Important limitation |
+|---|---|---|
+| Genesis evidence ledger | SQLite records, SHA-256 hashes, verification CLI | Local integrity is not independent truth verification |
+| Dual-tier memory | Expiring session memory plus forged long-term history | Cross-database atomic promotion is pending |
+| Forged memory | Append-only corrections and invalidation history | Privileged database replacement remains possible |
+| Research discovery | Google Grounding and Crossref adapters | Discovered sources are not automatically verified |
+| Cognitive workspace | Bounded cooperating message handlers | Not a conscious mind or autonomous executor |
+| Cognitive journal | Durable events, deduplication and replay cursors | Local-only event bus |
+| Cognitive learning cycle | Observation, gap detection, proposals, calibration | Several approval interfaces remain prototypes |
+| Regression supervisor | Held-out score comparisons and recovery proposals | Benchmarks are caller-supplied |
+| Runtime v2 governance | Ed25519 approvals and evaluator signature quorum | Trusted identity enrollment and revocation need strengthening |
+| Runtime v2 benchmarks | Bounded deterministic expected/actual scoring | Not a general AI evaluation sandbox |
+| Runtime v2 telemetry | Read-only localhost JSON endpoint | React live integration pending |
+| Polyglot examples | Rust, Go, PostgreSQL, React/TS, Cirq/QASM, NASM, Yul, Huff | Reference components, not end-to-end production services |
+
+## Architecture
+
+1. **Observe:** receive a research observation and store temporary working context.
+2. **Journal:** persist a bounded cognitive event with a content digest.
+3. **Recall:** query existing long-term knowledge and relevant historical experiences.
+4. **Assess:** record source evidence, contradictions, and evaluator decisions.
+5. **Plan:** identify knowledge gaps and generate bounded learning proposals.
+6. **Authorize:** require a signed, scoped owner approval for protected operations.
+7. **Evaluate:** compare revisions on reproducible held-out benchmarks.
+8. **Consolidate:** preserve reviewed knowledge in append-only long-term history.
+9. **Reflect:** monitor calibration, regressions, and possible contributing changes.
+10. **Repeat:** propose further investigation without granting unrestricted autonomy.
+
+Some steps are integrated prototypes; independent evidence review, authenticated consolidation, scheduled benchmark execution, and cross-service recovery are not yet end-to-end.
+
+## Windows 11 PowerShell quickstart
+
+From the repository root:
 
 ```powershell
+python --version
+python -m pip install -e .
+python -m pip install "cryptography>=42,<47"
 python -m unittest discover -s tests -v
 python -m poi_node init --db poi.db
 python -m poi_node verify --db poi.db
 ```
 
-Submit real, independently collected evidence:
+To report existing evaluations:
+
+```powershell
+python -m poi_node report --db poi.db --agent genesis
+```
+
+To record an **actual** evaluation artifact, replace the example path and metric values with independently measured results:
 
 ```powershell
 python -m poi_node record --db poi.db --agent genesis --benchmark unit-suite --version v1 --artifact .\results.json --evaluator human-reviewer --metric pass_rate --value 0.95 --unit ratio --samples 20 --passed
 python -m poi_node verify --db poi.db
-python -m poi_node report --db poi.db --agent genesis
 ```
 
-The `record` command hashes the actual artifact bytes. No synthetic evaluation data is generated. The node does not execute arbitrary AI code, discover devices, install agents, or publish evidence automatically.
+The command above is a usage example, **not a claim that the example scores or artifact exist**. Do not fabricate evaluation data.
 
-## Architecture
+### Cognitive learning-cycle example
 
-- SQLite append-only hash chain, serialized writes, evidence SHA-256
-- Local CLI to initialize, record, verify, and report
-- GitHub Actions validation on pull requests and manual dispatch
-- Future: signed checkpoints, authenticated reviewers, Firebase/Cloudflare/Fly adapters, genetic-memory evidence gates
+```python
+from poi_node.learning_cycle import LearningCycle
 
-## Limitations
+with LearningCycle('private-poi-state') as poi:
+    observation = poi.observe('genesis', 'session-001', 'research-topic', 'Hypothesis awaiting verification')
+    print(observation)
+```
 
-This is a single-node development implementation. Local database administrators can replace the entire database; independent anchoring/signatures are required for stronger tamper evidence. Evaluator names are labels, not authenticated identities. Preserve artifact files securely and never commit sensitive research data, credentials or EINs.
+### Local telemetry
+
+```powershell
+python -m poi_node.runtime_v2_http
+```
+
+Open `http://<scrubbed-url-domain>/telemetry%60 locally. The endpoint is read-only, localhost-bound, and **not authenticated**. Do not expose it publicly.
+
+## Repository guide
+
+- `poi_node/`: ledger, memory, grounding, cognition, learning, regression, trust, and v2 runtime modules.
+- `tests/`: unit-test definitions and regression checks.
+- `polyglot/`: independent Rust, Go, PostgreSQL, React/TypeScript, Cirq/OpenQASM, NASM, Yul, and Huff reference examples.
+- `RUNTIME_V2.md`: signed approval and evaluation contracts.
+- `ADAPTIVE_CYCLE.md`, `REGRESSION_RECOVERY.md`: learning and performance monitoring.
+- `DUAL_MEMORY.md`, `FORGED_MEMORY_LEDGER.md`: memory retention and correction policies.
+- `TRUST_AND_ARTIFACTS.md`: signing and private artifact storage.
+- `CONTRIBUTING.md`, `SECURITY.md`: collaboration and responsible disclosure.
+
+## Security and governance
+
+- Keep signing keys, API credentials, private artifacts, research records, and personal data **outside Git**.
+- `.gitignore` is defense-in-depth, not a guarantee against already tracked secrets.
+- Store sensitive evidence in a restricted, encrypted location; commit only approved metadata and non-sensitive references.
+- Treat evaluator labels as untrusted until keys and real-world identities are independently enrolled and verified.
+- Signed hashes prove integrity relative to a trusted key, **not factual correctness**.
+- Review evidence before permanent memory promotion. Incorrect memories are invalidated and corrected by append-only events rather than silently rewritten.
+- Never grant agents permission to test remote systems, deploy code, or provision new agents based only on discovery results.
+
+## Current development status
+
+Source modules and tests are committed, but complete live integration, production hardening, and deployment have **not** been verified. Runtime v2 adds signed single-use approvals, a bounded deterministic benchmark engine, multi-evaluator signature verification, persisted schedules, and localhost telemetry. It does not automatically execute scheduled jobs, train models, or deploy agents.
+
+## Roadmap
+
+1. Bind signed approvals to exact memory-promotion requests and enforce evaluator roles.
+2. Add independent evidence-content verification, key revocation, and externally anchored checkpoints.
+3. Implement isolated, authorized benchmark workers with genuine held-out evaluation datasets.
+4. Connect the React dashboard to authenticated, live telemetry.
+5. Add cross-database recovery, secure backups, and scalable retrieval.
+6. Run reproducible integration tests across the Python, Rust, Go, and PostgreSQL layers.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request. Use [SECURITY.md](SECURITY.md) for responsible vulnerability reporting. Funding options are configured in `.github/FUNDING.yml` once verified sponsor destinations are available.
+
+**Research principle:** Claims of intelligence must be supported by independently reviewable performance evidence, not self-reported scores or the quantity of stored memories.
