@@ -1,6 +1,6 @@
 """Framework-neutral PoI bridge. Wraps host interactions without taking control of host."""
 import sqlite3
-from dataclasses import dataclass,asdict
+from dataclasses import dataclass
 from typing import Protocol,Any
 from .learning import learn_claim,observe,assess,competence,update_skill,init
 
@@ -21,12 +21,12 @@ class PoIBridge:
   self.conn=sqlite3.connect(database,check_same_thread=False)
   init(self.conn)
  def context(self,interaction:Interaction)->dict[str,Any]:
-  if not interaction.agent_id or not interaction.task_id:raise ValueError('Agent and task IDs required')
+  if not isinstance(interaction.agent_id,str) or not interaction.agent_id.strip() or not isinstance(interaction.task_id,str) or not interaction.task_id.strip():raise ValueError('Agent and task IDs required')
+  if type(interaction.consent) is not bool:raise ValueError('Consent must be boolean')
   if not interaction.consent:return {'status':'consent_required','memory_written':False}
-  # Do not silently persist full human conversations. Only explicit claim extraction is stored.
   return {'status':'ready','memory_written':False,'agent_id':interaction.agent_id,'task_id':interaction.task_id}
  def propose_knowledge(self,statement:str,consent:bool)->str:
-  if not consent:raise PermissionError('Explicit consent required')
+  if type(consent) is not bool or not consent:raise PermissionError('Explicit boolean consent required')
   return learn_claim(self.conn,statement)
  def add_reviewed_evidence(self,claim_id,provider,source_id,source_url,stance,evidence):
   observe(self.conn,claim_id,provider,source_id,source_url,stance,evidence)
