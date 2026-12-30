@@ -48,6 +48,35 @@ def attestation_message(request, evaluator_id):
     return canonical({'payload': request, 'decision': 'supported', 'evaluator_id': evaluator_id})
 
 
+def _ledger_agrees(ledger, row, request):
+    event = ledger.find_promotion(row['digest'], FORMATS[request['format']][1])
+    if event is None or event['id'] != row['event_id']:
+        return False
+    if 'content_sha256' in request and _sha256(event['claim'].encode()) != request['content_sha256']:
+        return False
+    if 'target_id' in request:
+        invalidation = ledger.event(event['target_id']) if event['action'] == 'correct' else event
+        target = ledger.event(request['target_id'])
+        return bool(invalidation and target and invalidation['target_id'] == request['target_id'] and target['event_hash'] == request['target_hash'])
+    return True
+
+
+def audit_changes(runtime_db, ledger, vault):
+    """Read-only check of every committed change, its ledger events and its evidence files."""
+    failures = []
+    rows = runtime_db.execute("SELECT * FROM promotions WHERE state='committed' ORDER BY event_id").fetchall()
+    for row in rows:
+        request = json.loads(row['request'])
+        if request_digest(request) != row['digest']:
+            failures.append({'digest': row['digest'], 'reason': 'request altered'})
+        elif not _ledger_agrees(ledger, row, request):
+            failures.append({'digest': row['digest'], 'reason': 'ledger event missing or different'})
+        failures += [{'digest': row['digest'], 'reason': 'evidence missing or altered', 'artifact': artifact}
+                     for artifact in request['evidence_sha256'] if not vault.verify(artifact)]
+    state = ledger.verify()
+    return {'ok': state['ok'] and not failures, 'ledger': state, 'changes': len(rows), 'failures': failures}
+
+
 class PromotionService:
     def __init__(self, memory, runtime, vault, minimum_quorum=2):
         if minimum_quorum < 2:
@@ -99,18 +128,7 @@ class PromotionService:
 
     def audit(self):
         """Re-check committed changes against the ledger and the evidence vault."""
-        failures = []
-        rows = self.runtime.db.execute("SELECT * FROM promotions WHERE state='committed' ORDER BY event_id").fetchall()
-        for row in rows:
-            request = json.loads(row['request'])
-            if request_digest(request) != row['digest']:
-                failures.append({'digest': row['digest'], 'reason': 'request altered'})
-            elif not self._ledger_agrees(row, request):
-                failures.append({'digest': row['digest'], 'reason': 'ledger event missing or different'})
-            failures += [{'digest': row['digest'], 'reason': 'evidence missing or altered', 'artifact': artifact}
-                         for artifact in request['evidence_sha256'] if not self.vault.verify(artifact)]
-        ledger = self.ledger.verify()
-        return {'ok': ledger['ok'] and not failures, 'ledger': ledger, 'changes': len(rows), 'failures': failures}
+        return audit_changes(self.runtime.db, self.ledger, self.vault)
 
     def queue_experiment(self, planner, proposal, approval_id):
         """Queue one learning proposal under a single-use owner approval bound to it."""
@@ -217,18 +235,6 @@ class PromotionService:
         if 'target_id' not in request:
             return self.ledger.forge(request['namespace'], request['subject'], row['content'], owner.id, evidence, row['digest'])
         return self.ledger.amend(request['target_id'], request['target_hash'], request['reason'], evidence, owner.id, row['digest'], row['content'] if has_claim else None)
-
-    def _ledger_agrees(self, row, request):
-        event = self.ledger.find_promotion(row['digest'], FORMATS[request['format']][1])
-        if event is None or event['id'] != row['event_id']:
-            return False
-        if 'content_sha256' in request and _sha256(event['claim'].encode()) != request['content_sha256']:
-            return False
-        if 'target_id' in request:
-            invalidation = self.ledger.event(event['target_id']) if event['action'] == 'correct' else event
-            target = self.ledger.event(request['target_id'])
-            return bool(invalidation and target and invalidation['target_id'] == request['target_id'] and target['event_hash'] == request['target_hash'])
-        return True
 
     def _close(self, digest, state, event_id, detail=''):
         # The claim now lives in the ledger (or was refused), so drop this copy of it.

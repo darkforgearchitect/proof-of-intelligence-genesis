@@ -23,7 +23,8 @@ Build a portable intelligence-support layer that can **observe, remember, retrie
 | Governed long-term memory | Signed promotion, correction and invalidation: owner approval, evaluator quorum, vault evidence checks, crash recovery and audit ([guide](GOVERNED_PROMOTION.md)) | Proves authorization, not truth; same-process code can bypass it |
 | Runtime v2 governance | Ed25519 approvals, evaluator quorum, owner/evaluator roles and revocation | Enrollment relies on a trusted local administrator |
 | Runtime v2 benchmarks | Bounded deterministic expected/actual scoring | Not a general AI evaluation sandbox |
-| Runtime v2 telemetry | Read-only localhost JSON endpoint | React live integration pending |
+| Live dashboard | Read-only React console with per-run access token, live ledger, integrity checks and alerts ([guide](DASHBOARD.md)) | This computer only; needs Node.js once to build |
+| Runtime v2 telemetry | Read-only localhost JSON endpoint | Unauthenticated; the live dashboard supersedes it |
 | Polyglot examples | Rust, Go, PostgreSQL, React/TS, Cirq/QASM, NASM, Yul, Huff | Reference components, not end-to-end production services |
 
 ## Architecture
@@ -78,6 +79,16 @@ with LearningCycle('private-poi-state') as poi:
     print(observation)
 ```
 
+### Live dashboard
+
+```powershell
+npm --prefix polyglot/web ci
+npm --prefix polyglot/web run build
+python -m poi_node.dashboard_http --state private-poi-state --open
+```
+
+See [DASHBOARD.md](DASHBOARD.md).
+
 ### Local telemetry
 
 ```powershell
@@ -116,9 +127,8 @@ Source modules and tests are committed, but complete live integration, productio
 
 1. Add independent evidence-content review and publish checkpoints to an external anchor.
 2. Implement isolated, authorized benchmark workers with genuine held-out evaluation datasets.
-3. Connect the React dashboard to authenticated, live telemetry.
-4. Add secure backups and scalable retrieval.
-5. Run reproducible integration tests across the Python, Rust, Go, and PostgreSQL layers.
+3. Add secure backups and scalable retrieval.
+4. Run reproducible integration tests across the Python, Rust, Go, and PostgreSQL layers.
 
 ## Contributing
 

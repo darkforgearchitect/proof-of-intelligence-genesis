@@ -28,6 +28,13 @@ CREATE TRIGGER IF NOT EXISTS forged_no_update BEFORE UPDATE ON forged_events BEG
 CREATE TRIGGER IF NOT EXISTS forged_no_delete BEFORE DELETE ON forged_events BEGIN SELECT RAISE(ABORT,'forged memories cannot be deleted'); END;
 '''
 
+def connect_read_only(path: str | Path):
+    """Open an existing database for reading; never creates, migrates or writes it."""
+    db = sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True, timeout=5, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    return db
+
+
 class LedgerConflict(ValueError):
     """The requested change no longer fits the current state of the ledger."""
 
@@ -37,7 +44,10 @@ class ActiveMemoryError(LedgerConflict):
 
 
 class ForgedMemoryLedger:
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, read_only: bool=False):
+        if read_only:
+            self.db = connect_read_only(path)
+            return
         self.db = sqlite3.connect(str(path), timeout=15, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.execute('PRAGMA journal_mode=WAL')
