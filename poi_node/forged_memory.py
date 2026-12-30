@@ -5,6 +5,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from .text_index import ensure_index, search
 
 DDL = '''
 PRAGMA foreign_keys=ON;
@@ -53,6 +54,7 @@ class ForgedMemoryLedger:
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.execute('PRAGMA busy_timeout=15000')
         self.db.executescript(DDL)
+        ensure_index(self.db, 'forged_events', 'claim')
 
     def close(self):
         self.db.close()
@@ -166,6 +168,14 @@ class ForgedMemoryLedger:
         # Each event settles the subject's state, so only the latest one matters.
         row = self.db.execute('SELECT * FROM forged_events WHERE namespace=? AND subject=? ORDER BY id DESC LIMIT 1',(namespace,subject)).fetchone()
         return dict(row) if row and row['action'] != 'invalidate' else None
+
+    def search(self, question, namespace=None, limit=20):
+        """Active claims matching any word of the question, best match first."""
+        where = "t.action!='invalidate' AND NOT EXISTS (SELECT 1 FROM forged_events n WHERE n.namespace=t.namespace AND n.subject=t.subject AND n.id>t.id)"
+        args = ()
+        if namespace is not None:
+            where, args = where + ' AND t.namespace=?', (namespace,)
+        return search(self.db, 'forged_events', question, where, args, max(1,min(int(limit),100)))
 
     def verify(self):
         previous = '0'*64

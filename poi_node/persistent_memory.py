@@ -5,6 +5,7 @@ import json
 import sqlite3
 import time
 from pathlib import Path
+from .text_index import ensure_index, search
 
 SCHEMA = """
 PRAGMA foreign_keys=ON;
@@ -58,6 +59,7 @@ class MemoryStore:
         self.db.execute('PRAGMA busy_timeout=15000')
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.executescript(SCHEMA)
+        ensure_index(self.db, 'memories', 'content')
 
     def close(self):
         self.db.close()
@@ -120,6 +122,13 @@ class MemoryStore:
             sql += " AND m.status='supported'"
         sql += ' ORDER BY m.created_at DESC,m.id DESC LIMIT ?'
         return [dict(r) for r in self.db.execute(sql,(*args,limit)).fetchall()]
+
+    def search(self, namespace: str, question: str, limit: int = 20, supported_only: bool = True) -> list[dict]:
+        """Current memories matching any word of the question, best match first."""
+        where = 't.namespace=? AND t.version=(SELECT MAX(x.version) FROM memories x WHERE x.namespace=t.namespace AND x.subject=t.subject)'
+        if supported_only:
+            where += " AND t.status='supported'"
+        return search(self.db, 'memories', question, where, (namespace,), max(1,min(int(limit),100)))
 
     def queue_learning(self, namespace: str, subject: str, reason: str):
         if not all((namespace.strip(),subject.strip(),reason.strip())):

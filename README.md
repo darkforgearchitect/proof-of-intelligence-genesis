@@ -15,6 +15,7 @@ Build a portable intelligence-support layer that can **observe, remember, retrie
 | Genesis evidence ledger | SQLite records, SHA-256 hashes, verification CLI | Local integrity is not independent truth verification |
 | Dual-tier memory | Expiring session memory plus forged long-term history | Boolean approval is a local prototype; use governed promotion |
 | Forged memory | Append-only corrections and invalidation history | Privileged database replacement remains possible |
+| Memory search | BM25 full-text ranking over reviewed memories and active ledger claims | Matches words, not meaning |
 | Research discovery | Google Grounding and Crossref adapters | Discovered sources are not automatically verified |
 | Cognitive workspace | Bounded cooperating message handlers | Not a conscious mind or autonomous executor |
 | Cognitive journal | Durable events, deduplication and replay cursors | Local-only event bus |
@@ -127,7 +128,7 @@ Source modules and tests are committed, but complete live integration, productio
 
 1. Add independent evidence-content review and publish checkpoints to an external anchor.
 2. Implement isolated, authorized benchmark workers with genuine held-out evaluation datasets.
-3. Add secure backups and scalable retrieval.
+3. Add secure backups and semantic retrieval.
 4. Run reproducible integration tests across the Python, Rust, Go, and PostgreSQL layers.
 
 ## Contributing

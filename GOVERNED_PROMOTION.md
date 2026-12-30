@@ -61,6 +61,7 @@ poi approve --request request.json --id owner --key "$dir\owner.pem" --out appro
 poi apply --request request.json --approval approval.json --attestation a.json --attestation b.json
 
 # Correct or retire a claim, then attest, approve and apply as above
+poi search --question 'words in the claim'
 poi history --namespace genesis --subject topic
 poi observe --namespace genesis --session s1 --subject topic --content 'corrected text'
 poi request-correction --working-id 2 --evidence SHA256 --reason 'new measurement' --out fix.json

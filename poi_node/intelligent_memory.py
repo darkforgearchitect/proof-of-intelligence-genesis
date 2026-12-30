@@ -1,15 +1,6 @@
 """Evidence-aware memory retrieval and governed learning recommendations."""
 from __future__ import annotations
-import math
-import re
 from dataclasses import dataclass
-
-TOKEN = re.compile(r'[a-z0-9]{2,}', re.I)
-
-
-def tokens(text: str) -> set[str]:
-    return set(TOKEN.findall(text.casefold()))
-
 
 @dataclass(frozen=True)
 class MemoryHit:
@@ -27,24 +18,11 @@ class IntelligentMemory:
         self.store = store
 
     def retrieve(self, namespace: str, question: str, limit: int = 5) -> list[MemoryHit]:
-        if not question.strip():
-            return []
-        query = tokens(question)
-        if not query:
-            return []
-        # Bounded scan; only reviewed, current memories are eligible.
-        rows = self.store.recall(namespace, '', limit=100, supported_only=True)
-        results = []
-        for row in rows:
-            subject = tokens(row['subject'])
-            content = tokens(row['content'])
-            intersection = len(query & (subject | content))
-            if not intersection:
-                continue
-            score = (2 * len(query & subject) + len(query & content)) / max(1, len(query))
-            score *= 1 + 0.1 * min(1.0, max(0.0, float(row['confidence'])))
-            results.append(MemoryHit(row['id'],row['subject'],row['content'],round(score,4),row['status'],row['digest']))
-        return sorted(results,key=lambda x:(-x.score,x.id))[:max(1,min(int(limit),25))]
+        limit = max(1,min(int(limit),25))
+        # Confidence can move a hit by up to 10%, so rank a few more than are returned.
+        rows = self.store.search(namespace, question, limit=limit*4)
+        hits = [MemoryHit(row['id'],row['subject'],row['content'],row['score']*(1+0.1*row['confidence']),row['status'],row['digest']) for row in rows]
+        return sorted(hits,key=lambda hit:(-hit.score,hit.id))[:limit]
 
 
 class LearningPlanner:

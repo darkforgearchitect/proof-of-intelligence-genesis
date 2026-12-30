@@ -116,6 +116,11 @@ def cmd_history(args, service):
     return service.ledger.history(args.namespace, args.subject)
 
 
+def cmd_search(args, service):
+    keep = ('id', 'namespace', 'subject', 'claim', 'reviewer', 'score')
+    return [{key: row[key] for key in keep} for row in service.ledger.search(args.question, args.namespace, args.limit)]
+
+
 def cmd_apply(args, service):
     request, approval = read_json(args.request), read_json(args.approval)
     payload = approval['payload']
@@ -172,6 +177,9 @@ def build_parser():
     add('observe', cmd_observe, 'store a working memory', 'namespace', 'session', 'subject', 'content').add_argument('--ttl', type=int, default=86400)
     add('preserve', cmd_preserve, 'copy an evidence file into the vault', 'file')
     add('history', cmd_history, 'show every ledger event for a subject', 'namespace', 'subject')
+    find = add('search', cmd_search, 'find active claims by words', 'question')
+    find.add_argument('--namespace')
+    find.add_argument('--limit', type=int, default=10)
     promotion = add('request', cmd_request, 'ask to store a working memory long-term', 'out')
     correction = add('request-correction', cmd_request_correction, 'ask to replace a long-term claim', 'out', 'reason')
     invalidation = add('request-invalidation', cmd_request_invalidation, 'ask to retire a long-term claim', 'out', 'reason', 'namespace', 'subject')

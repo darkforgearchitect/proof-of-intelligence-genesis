@@ -80,6 +80,9 @@ class DualMemory:
     def recall_long(self, namespace: str, subject: str):
         return self.permanent.current(namespace,subject)
 
+    def search_long(self, question: str, namespace: str | None=None, limit: int=20):
+        return self.permanent.search(question,namespace,limit)
+
     def expire_short(self):
         return self.working.execute('DELETE FROM working_memories WHERE expires_at<=?',(int(time.time()),)).rowcount
 
