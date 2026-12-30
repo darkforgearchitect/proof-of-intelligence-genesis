@@ -7,3 +7,14 @@ __pycache__/
 .env.*
 !*.example
 artifacts/
+private-artifacts/
+secure-artifacts/
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+checkpoint-private*.json
+research-private/
+secrets/
