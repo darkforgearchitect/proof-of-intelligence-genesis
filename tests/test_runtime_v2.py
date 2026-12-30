@@ -15,7 +15,7 @@ class RuntimeV2Tests(unittest.TestCase):
    registry=EvaluatorRegistry(Path(d)/'registry.db')
    key=Ed25519PrivateKey.generate()
    pub=base64.b64encode(key.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)).decode()
-   registry.enroll('owner','Owner',pub)
+   registry.enroll('owner','Owner',pub,role='owner')
    runtime=GovernanceRuntime(Path(d)/'runtime.db',registry)
    try:
     cases=[{'id':'a','expected':'pass','actual':'pass'}]

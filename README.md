@@ -13,14 +13,15 @@ Build a portable intelligence-support layer that can **observe, remember, retrie
 | Subsystem | Current foundation | Important limitation |
 |---|---|---|
 | Genesis evidence ledger | SQLite records, SHA-256 hashes, verification CLI | Local integrity is not independent truth verification |
-| Dual-tier memory | Expiring session memory plus forged long-term history | Cross-database atomic promotion is pending |
+| Dual-tier memory | Expiring session memory plus forged long-term history | Boolean approval is a local prototype; use governed promotion |
 | Forged memory | Append-only corrections and invalidation history | Privileged database replacement remains possible |
 | Research discovery | Google Grounding and Crossref adapters | Discovered sources are not automatically verified |
 | Cognitive workspace | Bounded cooperating message handlers | Not a conscious mind or autonomous executor |
 | Cognitive journal | Durable events, deduplication and replay cursors | Local-only event bus |
 | Cognitive learning cycle | Observation, gap detection, proposals, calibration | Several approval interfaces remain prototypes |
 | Regression supervisor | Held-out score comparisons and recovery proposals | Benchmarks are caller-supplied |
-| Runtime v2 governance | Ed25519 approvals and evaluator signature quorum | Trusted identity enrollment and revocation need strengthening |
+| Governed promotion | Owner approval, evaluator quorum, vault evidence checks, crash recovery and audit ([guide](GOVERNED_PROMOTION.md)) | Proves authorization, not truth; corrections are not yet signature-gated |
+| Runtime v2 governance | Ed25519 approvals, evaluator quorum, owner/evaluator roles and revocation | Enrollment relies on a trusted local administrator |
 | Runtime v2 benchmarks | Bounded deterministic expected/actual scoring | Not a general AI evaluation sandbox |
 | Runtime v2 telemetry | Read-only localhost JSON endpoint | React live integration pending |
 | Polyglot examples | Rust, Go, PostgreSQL, React/TS, Cirq/QASM, NASM, Yul, Huff | Reference components, not end-to-end production services |
@@ -38,7 +39,7 @@ Build a portable intelligence-support layer that can **observe, remember, retrie
 9. **Reflect:** monitor calibration, regressions, and possible contributing changes.
 10. **Repeat:** propose further investigation without granting unrestricted autonomy.
 
-Some steps are integrated prototypes; independent evidence review, authenticated consolidation, scheduled benchmark execution, and cross-service recovery are not yet end-to-end.
+Some steps are integrated prototypes; authenticated consolidation is available when governance is enabled; independent evidence review, scheduled benchmark execution, and cross-service recovery are not yet end-to-end.
 
 ## Windows 11 PowerShell quickstart
 
@@ -46,8 +47,7 @@ From the repository root:
 
 ```powershell
 python --version
-python -m pip install -e .
-python -m pip install "cryptography>=42,<47"
+python -m pip install -e ".[trust]"
 python -m unittest discover -s tests -v
 python -m poi_node init --db poi.db
 python -m poi_node verify --db poi.db
@@ -84,13 +84,14 @@ with LearningCycle('private-poi-state') as poi:
 python -m poi_node.runtime_v2_http
 ```
 
-Open `http://<scrubbed-url-domain>/telemetry%60 locally. The endpoint is read-only, localhost-bound, and **not authenticated**. Do not expose it publicly.
+Open `http://127.0.0.1:8772/telemetry` locally. The endpoint is read-only, localhost-bound, and **not authenticated**. Do not expose it publicly.
 
 ## Repository guide
 
 - `poi_node/`: ledger, memory, grounding, cognition, learning, regression, trust, and v2 runtime modules.
 - `tests/`: unit-test definitions and regression checks.
 - `polyglot/`: independent Rust, Go, PostgreSQL, React/TypeScript, Cirq/OpenQASM, NASM, Yul, and Huff reference examples.
+- `GOVERNED_PROMOTION.md`: signed memory promotion, recovery, audit and operator CLI.
 - `RUNTIME_V2.md`: signed approval and evaluation contracts.
 - `ADAPTIVE_CYCLE.md`, `REGRESSION_RECOVERY.md`: learning and performance monitoring.
 - `DUAL_MEMORY.md`, `FORGED_MEMORY_LEDGER.md`: memory retention and correction policies.
@@ -113,11 +114,11 @@ Source modules and tests are committed, but complete live integration, productio
 
 ## Roadmap
 
-1. Bind signed approvals to exact memory-promotion requests and enforce evaluator roles.
-2. Add independent evidence-content verification, key revocation, and externally anchored checkpoints.
+1. Extend signed approvals to memory invalidation and correction.
+2. Add independent evidence-content review and publish checkpoints to an external anchor.
 3. Implement isolated, authorized benchmark workers with genuine held-out evaluation datasets.
 4. Connect the React dashboard to authenticated, live telemetry.
-5. Add cross-database recovery, secure backups, and scalable retrieval.
+5. Add secure backups and scalable retrieval.
 6. Run reproducible integration tests across the Python, Rust, Go, and PostgreSQL layers.
 
 ## Contributing

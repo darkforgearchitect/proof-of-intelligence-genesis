@@ -1,5 +1,7 @@
 """Dual-tier PoI memory: expiring working context and durable forged knowledge."""
 from __future__ import annotations
+import hashlib
+import json
 import sqlite3
 import time
 from pathlib import Path
@@ -60,11 +62,20 @@ class DualMemory:
             raise ValueError('working memory missing or expired')
         if row['promoted_event_id'] is not None:
             return row['promoted_event_id']
-        if self.permanent.current(row['namespace'],row['subject']) is not None:
-            raise ValueError('long-term subject already exists; use evidence-backed invalidation/correction')
-        event_id=self.permanent.forge(row['namespace'],row['subject'],row['content'],reviewer)
-        self.working.execute('UPDATE working_memories SET promoted_event_id=? WHERE id=?',(event_id,memory_id))
+        # The two databases cannot commit together. Keying the forged event to this working
+        # memory makes a retry after a crash between the writes return the same event.
+        key=json.dumps(['local-consolidation',*(row[k] for k in ('id','namespace','session_id','subject','content','created_at'))],ensure_ascii=False)
+        event_id=self.permanent.forge(row['namespace'],row['subject'],row['content'],reviewer,evidence_ref,hashlib.sha256(key.encode()).hexdigest())
+        self.mark_promoted(memory_id,row['namespace'],row['subject'],event_id)
         return event_id
+
+    def working_memory(self, memory_id: int):
+        """Return one unexpired working memory, or None."""
+        row=self.working.execute('SELECT * FROM working_memories WHERE id=? AND expires_at>?',(memory_id,int(time.time()))).fetchone()
+        return dict(row) if row else None
+
+    def mark_promoted(self, memory_id: int, namespace: str, subject: str, event_id: int):
+        self.working.execute('UPDATE working_memories SET promoted_event_id=? WHERE id=? AND namespace=? AND subject=?',(event_id,memory_id,namespace,subject))
 
     def recall_long(self, namespace: str, subject: str):
         return self.permanent.current(namespace,subject)

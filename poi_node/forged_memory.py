@@ -22,9 +22,14 @@ CREATE TABLE IF NOT EXISTS forged_events (
  created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS forged_subject ON forged_events(namespace,subject,id);
+CREATE INDEX IF NOT EXISTS forged_promotion ON forged_events(reason);
 CREATE TRIGGER IF NOT EXISTS forged_no_update BEFORE UPDATE ON forged_events BEGIN SELECT RAISE(ABORT,'forged memories are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS forged_no_delete BEFORE DELETE ON forged_events BEGIN SELECT RAISE(ABORT,'forged memories cannot be deleted'); END;
 '''
+
+class ActiveMemoryError(ValueError):
+    """The subject already has an active memory; it must be invalidated and corrected."""
+
 
 class ForgedMemoryLedger:
     def __init__(self, path: str | Path):
@@ -47,11 +52,15 @@ class ForgedMemoryLedger:
     def _hash(event):
         return hashlib.sha256(json.dumps(event,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
 
-    def _append(self, namespace, subject, action, claim, target_id, reason, evidence, reviewer):
+    def _append(self, namespace, subject, action, claim, target_id, reason, evidence, reviewer, existing=None):
         if not namespace.strip() or not subject.strip() or not claim.strip() or not reviewer.strip():
             raise ValueError('namespace, subject, claim and reviewer required')
         self.db.execute('BEGIN IMMEDIATE')
         try:
+            # Checked under the write lock, so concurrent writers cannot both append.
+            if existing is not None and (found := existing()) is not None:
+                self.db.execute('COMMIT')
+                return found
             last = self.db.execute('SELECT event_hash FROM forged_events ORDER BY id DESC LIMIT 1').fetchone()
             previous = last['event_hash'] if last else '0'*64
             created = time.time_ns()
@@ -64,10 +73,27 @@ class ForgedMemoryLedger:
             self.db.execute('ROLLBACK')
             raise
 
-    def forge(self, namespace, subject, claim, reviewer):
-        if self.current(namespace,subject) is not None:
-            raise ValueError('active memory exists; invalidate with evidence before correction')
-        return self._append(namespace,subject,'forge',claim,None,'','',reviewer)
+    def forge(self, namespace, subject, claim, reviewer, evidence='', promotion_digest=None):
+        """Append a claim. A repeated promotion_digest returns the original event id."""
+        def existing():
+            if promotion_digest is not None and (event := self.find_promotion(promotion_digest)):
+                return event['id']
+            if self.current(namespace,subject) is not None:
+                raise ActiveMemoryError('active memory exists; invalidate with evidence before correction')
+            return None
+        reason = '' if promotion_digest is None else 'promotion:' + promotion_digest
+        return self._append(namespace,subject,'forge',claim,None,reason,evidence,reviewer,existing)
+
+    def find_promotion(self, promotion_digest):
+        row = self.db.execute("SELECT * FROM forged_events WHERE action='forge' AND reason=?",('promotion:'+promotion_digest,)).fetchone()
+        return dict(row) if row else None
+
+    def head_at(self, entries):
+        """Chain head after the first `entries` events, or None if the ledger is shorter."""
+        if entries == 0:
+            return '0'*64
+        row = self.db.execute('SELECT event_hash FROM forged_events ORDER BY id LIMIT 1 OFFSET ?',(entries-1,)).fetchone()
+        return row['event_hash'] if row else None
 
     def invalidate(self, target_id, reason, evidence, reviewer):
         if not all(isinstance(x,str) and x.strip() for x in (reason,evidence,reviewer)):
