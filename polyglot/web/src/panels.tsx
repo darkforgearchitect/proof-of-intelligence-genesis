@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import type {ChangeRequest, LedgerEvent, Score, Snapshot} from './api';
+import type {ChangeRequest, Finding, LedgerEvent, Score, Snapshot} from './api';
 import {ACTIONS} from './ActivityChart';
 import {ago, exact, number, until, useNow} from './format';
 
@@ -63,6 +63,22 @@ export function LedgerFeed({events}: {events: LedgerEvent[]}) {
 
 const STATES: Record<ChangeRequest['state'], [Tone, string]> = {committed: ['good', 'Applied'], rejected: ['critical', 'Rejected'], authorized: ['warning', 'In progress']};
 const KINDS: Record<string, string> = {promotion: 'Add', correction: 'Correct', invalidation: 'Invalidate'};
+
+const KIND_LABELS: Record<string, string> = {
+  differs: 'Note and claim differ', 'unreviewed-change': 'Unreviewed change', contradiction: 'Contradicting evidence', gap: 'Unanswered question',
+  regression: 'Regression', calibration: 'Poor calibration', proposal: 'Waiting for signatures',
+};
+const LEVELS: Record<Finding['level'], [Tone, string]> = {serious: ['serious', 'Serious'], warning: ['warning', 'Check'], info: ['idle', 'Note']};
+
+export function Findings({observer}: {observer: Snapshot['observer']}) {
+  const now = useNow(10_000);
+  if (!observer?.scanned_ms) return <Empty>The observer has not run yet. Start it with the observe command.</Empty>;
+  return <><p className="muted">Last checked {ago(observer.scanned_ms, now)}</p>{!observer.findings.length ? <Empty>Nothing needs a person.</Empty>
+    : <div className="scroll"><table><thead><tr><th className="num">No.</th><th>Level</th><th>Finding</th><th>Detail</th></tr></thead><tbody>{observer.findings.map(finding => <tr key={finding.id}>
+      <td className="num">{finding.id}</td><td><Badge tone={LEVELS[finding.level][0]}>{LEVELS[finding.level][1]}</Badge></td>
+      <td><strong>{KIND_LABELS[finding.kind] ?? finding.kind}</strong><small>{finding.subject} · {finding.namespace}</small></td>
+      <td className="claim">{finding.detail}<small>{finding.action}</small></td></tr>)}</tbody></table></div>}</>;
+}
 
 export function Requests({requests}: {requests: ChangeRequest[]}) {
   const now = useNow(10_000);

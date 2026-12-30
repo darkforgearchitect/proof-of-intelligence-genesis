@@ -15,7 +15,9 @@ Build a portable intelligence-support layer that can **observe, remember, retrie
 | Genesis evidence ledger | SQLite records, SHA-256 hashes, verification CLI | Local integrity is not independent truth verification |
 | Dual-tier memory | Expiring session memory plus forged long-term history | Boolean approval is a local prototype; use governed promotion |
 | Forged memory | Append-only corrections and invalidation history | Privileged database replacement remains possible |
-| Memory search | BM25 full-text ranking over reviewed memories and active ledger claims | Matches words, not meaning |
+| Memory service | Shared memory for any AI tool over MCP or function calling: search, notes, agent messages ([guide](MEMORY_SERVICE.md)) | Local only; agent names are not authenticated |
+| Memory search | Full-text ranking, plus optional search by meaning with a local Ollama model | Compares every memory in a namespace per search |
+| Observer | Lists contradictions, regressions, unanswered questions and pending proposals for a person | Fixed rules; does not judge truth |
 | Research discovery | Google Grounding and Crossref adapters | Discovered sources are not automatically verified |
 | Cognitive workspace | Bounded cooperating message handlers | Not a conscious mind or autonomous executor |
 | Cognitive journal | Durable events, deduplication and replay cursors | Local-only event bus |
@@ -105,6 +107,7 @@ Open `http://127.0.0.1:8772/telemetry` locally. The endpoint is read-only, local
 - `tests/`: unit-test definitions and regression checks.
 - `polyglot/`: independent Rust, Go, PostgreSQL, React/TypeScript, Cirq/OpenQASM, NASM, Yul, and Huff reference examples.
 - `GOVERNED_PROMOTION.md`: signed memory promotion, correction, invalidation, recovery, audit and operator CLI.
+- `MEMORY_SERVICE.md`: MCP server, tools, search by meaning, agent messages and observer.
 - `BACKUP.md`: encrypted backup, verification and restore.
 - `RUNTIME_V2.md`: signed approval and evaluation contracts.
 - `ADAPTIVE_CYCLE.md`, `REGRESSION_RECOVERY.md`: learning and performance monitoring.
@@ -130,7 +133,7 @@ Source modules and tests are committed, but complete live integration, productio
 
 1. Add independent evidence-content review and publish checkpoints to an external anchor.
 2. Implement isolated, authorized benchmark workers with genuine held-out evaluation datasets.
-3. Add semantic retrieval.
+3. Detect contradictions between different subjects.
 4. Run reproducible integration tests across the Python, Rust, Go, and PostgreSQL layers.
 
 ## Contributing

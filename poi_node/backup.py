@@ -39,7 +39,8 @@ KEY_PREFIX = 'poi-backup-key-v1:'
 VAULT = 'private-artifacts'
 MANIFEST = 'manifest.json'
 # Runtime, then ledger, then working: the order PromotionService takes its locks in.
-DATABASES = tuple(SOURCES[name] for name in ('governance', 'ledger', 'working', 'identities', 'journal', 'cognition', 'knowledge', 'regressions'))
+DATABASES = tuple(SOURCES[name] for name in ('governance', 'ledger', 'working', 'identities', 'journal', 'cognition', 'knowledge', 'regressions', 'observer'))
+DERIVED = 'vectors.db'  # search index, rebuilt on demand
 ARTIFACT = re.compile(r'[0-9a-f]{64}')
 
 
@@ -220,7 +221,7 @@ def _add(archive, name, size, source):
 
 
 def _skipped(root):
-    known = {name + suffix for name in DATABASES for suffix in ('', '-wal', '-shm', '-journal')} | {VAULT}
+    known = {name + suffix for name in (*DATABASES, DERIVED) for suffix in ('', '-wal', '-shm', '-journal')} | {VAULT}
     return sorted(entry.name for entry in root.iterdir() if entry.name not in known)
 
 

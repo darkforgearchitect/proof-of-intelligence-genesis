@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from .forged_memory import ForgedMemoryLedger, connect_read_only
 from .governed_promotion import audit_changes
+from .observer import open_findings
 from .trust import ArtifactVault
 
 RANGES = (7, 30, 90)
@@ -21,6 +22,7 @@ STALE_REQUEST_SECONDS = 60
 SOURCES = {
     'ledger': 'forged.db', 'governance': 'runtime.db', 'identities': 'identities.db', 'working': 'working.db',
     'journal': 'events.db', 'cognition': 'cognition.db', 'knowledge': 'knowledge.db', 'regressions': 'regressions.db',
+    'observer': 'observer.db',
 }
 
 
@@ -159,6 +161,12 @@ class _NoVault:
         return False
 
 
+def _observer(db, now):
+    scan = db.execute('SELECT at FROM scans').fetchone()
+    findings = [{**{key: row[key] for key in ('id', 'kind', 'level', 'namespace', 'subject', 'detail', 'action')}, 'since_ms': row['first_at'] * 1000} for row in open_findings(db)]
+    return {'scanned_ms': scan['at'] * 1000 if scan else None, 'findings': findings}
+
+
 class StateReader:
     def __init__(self, root, integrity=None):
         self.root = Path(root)
@@ -173,6 +181,7 @@ class StateReader:
             'identities': lambda db: _identities(db, now), 'working': lambda db: _working(db, now),
             'journal': lambda db: _journal(db, now), 'cognition': lambda db: _cognition(db, now),
             'knowledge': lambda db: _knowledge(db, now), 'regressions': lambda db: _regressions(db, now),
+            'observer': lambda db: _observer(db, now),
         }
         data, sources = {}, {}
         for name, read in readers.items():
@@ -217,6 +226,10 @@ def alerts(data, sources, integrity):
         named = [f"{p['agent']} {p['domain']} ({p['baseline_revision']} to {p['candidate_revision']})" for p in proposals[:3]]
         more = f' and {len(proposals) - 3} more' if len(proposals) > 3 else ''
         add('warning', _count(len(proposals), 'regression is waiting for review', 'regressions are waiting for review'), ', '.join(named) + more + '.')
+    if data['observer']:
+        serious = [f for f in data['observer']['findings'] if f['level'] == 'serious' and not (f['kind'] == 'regression' and data['regressions'] and data['regressions']['proposals'])]
+        if serious:
+            add('serious', _count(len(serious), 'serious observer finding', 'serious observer findings'), '; '.join(f"{f['subject']}: {f['kind']}" for f in serious[:3]) + '.')
     if identities is not None:
         active = [row['role'] for row in identities if row['enabled']]
         if 'owner' not in active:

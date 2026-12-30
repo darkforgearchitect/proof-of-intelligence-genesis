@@ -11,6 +11,7 @@ from poi_node.dashboard_http import DashboardServer, load_assets
 from poi_node.dashboard_state import SOURCES, IntegrityMonitor, StateReader
 from poi_node.forged_memory import ForgedMemoryLedger
 from poi_node.governed_promotion import request_digest
+from poi_node.memory_service import MemoryService
 from poi_node.regression_supervisor import RegressionSupervisor
 from test_governed_promotion import Crash, GovernedCase
 
@@ -67,6 +68,18 @@ class DashboardStateTests(GovernedCase):
             supervisor.propose_recovery('genesis', 'reasoning', 'v1', 'v2')
         self.assertEqual(self.titles(), ['1 authorized request was interrupted', '1 regression is waiting for review', 'No active owner', 'Fewer than two active evaluators'])
         self.assertIn('genesis reasoning (v1 to v2).', [a['action'] for a in self.reader.snapshot()['alerts']])
+
+
+    def test_observer_findings_are_shown(self):
+        self.assertIsNone(self.reader.snapshot()['observer'])
+        with MemoryService(self.root) as service:
+            note = service.notes.remember('default', 'topic', 'claim')
+            service.notes.attach_evidence(note['id'], 'a', 'yes', 'supports')
+            service.notes.attach_evidence(note['id'], 'b', 'no', 'contradicts')
+            service.notes.review(note['id'], 'person', 'supported', 'ok')
+            service.report()
+        self.assertEqual(self.titles(), ['1 serious observer finding'])
+        self.assertEqual(self.reader.snapshot()['observer']['findings'][0]['kind'], 'contradiction')
 
 
 class DashboardIsolationTests(unittest.TestCase):

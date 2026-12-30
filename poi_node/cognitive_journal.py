@@ -59,6 +59,14 @@ class CognitiveJournal:
         row=self.db.execute('SELECT last_id FROM cursors WHERE consumer=? AND namespace=?',(consumer,namespace)).fetchone()
         last=row['last_id'] if row else 0
         return [dict(r) for r in self.db.execute('SELECT * FROM events WHERE namespace=? AND id>? ORDER BY id LIMIT ?',(namespace,last,max(1,min(int(limit),100))))]
+    def position(self,consumer,namespace):
+        row=self.db.execute('SELECT last_id FROM cursors WHERE consumer=? AND namespace=?',(consumer,namespace)).fetchone()
+        return row['last_id'] if row else 0
+    def messages(self,namespace,recipient,after,limit,newest=False):
+        """Messages from others to recipient or to all, oldest first; newest picks the latest ones."""
+        rows=self.db.execute("""SELECT id,source,created_at,json_extract(payload,'$.to') AS "to",json_extract(payload,'$.text') AS text,json_extract(payload,'$.reply_to') AS reply_to
+            FROM events WHERE namespace=? AND topic='message' AND id>? AND source!=? AND json_extract(payload,'$.to') IN (?,'all') ORDER BY id """+('DESC' if newest else 'ASC')+' LIMIT ?',(namespace,after,recipient,recipient,limit)).fetchall()
+        return [dict(row) for row in (reversed(rows) if newest else rows)]
     def acknowledge(self,consumer,namespace,event_id):
         self.db.execute('BEGIN IMMEDIATE')
         try:

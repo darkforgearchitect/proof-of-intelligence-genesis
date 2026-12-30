@@ -23,8 +23,8 @@ python -m poi_node.adapter_http
 
 - Python: direct SDK import (implemented).
 - JavaScript, TypeScript, Rust, Go, desktop/mobile: JSON bridge contract (local prototype; SDKs not yet provided).
-- LangChain, AutoGen, CrewAI, Semantic Kernel, Ollama: host-side wrappers can call the SDK; no vendor-specific integration is claimed yet.
-- MCP: planned adapter, **not** an MCP-compliant server in this release.
+- MCP clients and Ollama tool calling: use the [memory service](MEMORY_SERVICE.md), which is the recommended integration.
+- LangChain, AutoGen, CrewAI, Semantic Kernel: host-side wrappers can call the SDK; no vendor-specific integration is claimed yet.
 
 ## Human intelligence integration
 

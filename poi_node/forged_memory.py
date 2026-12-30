@@ -29,6 +29,10 @@ CREATE TRIGGER IF NOT EXISTS forged_no_update BEFORE UPDATE ON forged_events BEG
 CREATE TRIGGER IF NOT EXISTS forged_no_delete BEFORE DELETE ON forged_events BEGIN SELECT RAISE(ABORT,'forged memories cannot be deleted'); END;
 '''
 
+# For rows aliased t: the claim that currently stands for each subject.
+ACTIVE = "t.action!='invalidate' AND NOT EXISTS (SELECT 1 FROM forged_events n WHERE n.namespace=t.namespace AND n.subject=t.subject AND n.id>t.id)"
+
+
 def connect_read_only(path: str | Path):
     """Open an existing database for reading; never creates, migrates or writes it."""
     db = sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True, timeout=5, isolation_level=None)
@@ -169,10 +173,13 @@ class ForgedMemoryLedger:
         row = self.db.execute('SELECT * FROM forged_events WHERE namespace=? AND subject=? ORDER BY id DESC LIMIT 1',(namespace,subject)).fetchone()
         return dict(row) if row and row['action'] != 'invalidate' else None
 
+    def active(self, namespace):
+        """Every claim that currently stands in a namespace, newest first."""
+        return [dict(row) for row in self.db.execute(f'SELECT t.* FROM forged_events t WHERE t.namespace=? AND {ACTIVE} ORDER BY t.id DESC', (namespace,))]
+
     def search(self, question, namespace=None, limit=20):
         """Active claims matching any word of the question, best match first."""
-        where = "t.action!='invalidate' AND NOT EXISTS (SELECT 1 FROM forged_events n WHERE n.namespace=t.namespace AND n.subject=t.subject AND n.id>t.id)"
-        args = ()
+        where, args = ACTIVE, ()
         if namespace is not None:
             where, args = where + ' AND t.namespace=?', (namespace,)
         return search(self.db, 'forged_events', question, where, args, max(1,min(int(limit),100)))

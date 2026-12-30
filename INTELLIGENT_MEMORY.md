@@ -14,18 +14,18 @@ with MemoryStore('genesis-memory.db') as store:
 
 ## Search
 
-`MemoryStore.search` and `ForgedMemoryLedger.search` rank with BM25 over an SQLite FTS5 index: rarer words count more, and a match in the subject counts twice. English word endings are ignored, so "measuring" finds "measured". Retracted, superseded and invalidated entries are never returned.
+`MemoryStore.search` and `ForgedMemoryLedger.search` rank with BM25 over an SQLite FTS5 index: rarer words count more, and a match in the subject counts twice. English word endings are ignored, so "measuring" finds "measured". Retracted and invalidated entries are never returned. The newest reviewed version of a subject is, even when an unreviewed one follows it.
 
 - The index is built when an existing database is first opened for writing, and then updated with each insert.
 - `score` only orders the hits of one search. Its scale changed from v0.4, so do not compare it with a stored threshold.
-- It matches words, not meaning: synonyms are not found, and languages written without spaces match poorly.
+- It matches words, not meaning. For meaning, use the [memory service](MEMORY_SERVICE.md). Languages written without spaces match poorly.
 - From the command line, search the signed ledger with `python -m poi_node.governance_cli search --question "retrieval recall"`.
 
 ## Next engineering milestones
 
 1. Integrate the immutable forged-memory ledger as the canonical write path; current retrieval uses the existing reviewed memory database.
 2. Add authenticated owner approvals and signed evaluator decisions, not caller-supplied booleans.
-3. Add semantic retrieval beside keyword search, conflict resolution and citation spans.
+3. Add conflict resolution and citation spans.
 4. Connect benchmark outcomes to learning proposals with held-out regression tests.
 5. Introduce constrained research workers with budgets, rate limits and human-reviewed tool permissions.
 6. Add signed external checkpoint anchoring and distributed verification.

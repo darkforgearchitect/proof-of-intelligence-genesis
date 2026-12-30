@@ -31,8 +31,11 @@ export interface Snapshot {
   journal: {id: number; namespace: string; source: string; topic: string; at_ms: number}[] | null;
   cognition: {namespace: string; domain: string; samples: number; brier: number}[] | null;
   knowledge: {states: Record<string, number>; open: {id: number; namespace: string; subject: string; reason: string; state: string; attempts: number}[]} | null;
+  observer: {scanned_ms: number | null; findings: Finding[]} | null;
   regressions: {scores: Score[]; proposals: {id: number; agent: string; domain: string; baseline_revision: string; candidate_revision: string}[]} | null;
 }
+
+export interface Finding {id: number; kind: string; level: 'serious' | 'warning' | 'info'; namespace: string; subject: string; detail: string; action: string; since_ms: number}
 
 export type Status = 'connecting' | 'live' | 'paused' | 'offline' | 'locked';
 export interface Filter {days: 7 | 30 | 90; namespace: string}

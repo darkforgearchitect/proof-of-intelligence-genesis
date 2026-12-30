@@ -52,6 +52,10 @@ CREATE INDEX IF NOT EXISTS idx_memory_lookup ON memories(namespace,subject,versi
 CREATE INDEX IF NOT EXISTS idx_queue_state ON learning_queue(state,lease_until);
 """
 
+# For rows aliased t: the newest version of each subject, and the newest reviewed version.
+CURRENT = 't.version=(SELECT MAX(x.version) FROM memories x WHERE x.namespace=t.namespace AND x.subject=t.subject)'
+REVIEWED = "t.version=(SELECT MAX(x.version) FROM memories x WHERE x.namespace=t.namespace AND x.subject=t.subject AND x.status='supported')"
+
 class MemoryStore:
     def __init__(self, path: str | Path):
         self.db = sqlite3.connect(str(path), timeout=15, isolation_level=None)
@@ -124,11 +128,24 @@ class MemoryStore:
         return [dict(r) for r in self.db.execute(sql,(*args,limit)).fetchall()]
 
     def search(self, namespace: str, question: str, limit: int = 20, supported_only: bool = True) -> list[dict]:
-        """Current memories matching any word of the question, best match first."""
-        where = 't.namespace=? AND t.version=(SELECT MAX(x.version) FROM memories x WHERE x.namespace=t.namespace AND x.subject=t.subject)'
-        if supported_only:
-            where += " AND t.status='supported'"
+        """Memories matching any word of the question, best match first.
+
+        The newest reviewed version of a subject stays findable after an unreviewed one is added,
+        so an unreviewed note cannot hide reviewed knowledge.
+        """
+        where = 't.namespace=? AND ' + (REVIEWED if supported_only else f'({CURRENT} OR {REVIEWED})')
         return search(self.db, 'memories', question, where, (namespace,), max(1,min(int(limit),100)))
+
+    def current(self, namespace: str) -> list[dict]:
+        """The newest version of every subject, plus its newest reviewed version if different."""
+        return [dict(row) for row in self.db.execute(f'SELECT t.* FROM memories t WHERE t.namespace=? AND ({CURRENT} OR {REVIEWED}) ORDER BY t.id DESC', (namespace,))]
+
+    def versions(self, namespace: str, subject: str, limit: int) -> list[dict]:
+        return [dict(row) for row in self.db.execute('SELECT * FROM memories WHERE namespace=? AND subject=? ORDER BY version DESC LIMIT ?', (namespace, subject, limit))]
+
+    def note(self, namespace: str, memory_id: int) -> dict | None:
+        row = self.db.execute('SELECT * FROM memories WHERE id=? AND namespace=?', (memory_id, namespace)).fetchone()
+        return dict(row) if row else None
 
     def queue_learning(self, namespace: str, subject: str, reason: str):
         if not all((namespace.strip(),subject.strip(),reason.strip())):

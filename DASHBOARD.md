@@ -1,6 +1,6 @@
 # PoI Live Dashboard
 
-A read-only view of one state directory: ledger activity, signed requests, identities, evaluation scores, the learning queue, and anything that needs attention. It refreshes every 5 seconds.
+A read-only view of one state directory: ledger activity, signed requests, identities, evaluation scores, observer findings, the learning queue, and anything that needs attention. It refreshes every 5 seconds.
 
 ```powershell
 npm --prefix polyglot/web ci

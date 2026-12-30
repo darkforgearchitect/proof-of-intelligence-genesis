@@ -2,6 +2,7 @@
 import sqlite3
 import time
 from pathlib import Path
+from .forged_memory import connect_read_only
 
 DDL='''
 CREATE TABLE IF NOT EXISTS evaluations(id INTEGER PRIMARY KEY, agent TEXT NOT NULL, domain TEXT NOT NULL, revision TEXT NOT NULL, benchmark TEXT NOT NULL, held_out INTEGER NOT NULL CHECK(held_out IN (0,1)), score REAL NOT NULL CHECK(score BETWEEN 0 AND 1), evidence_ref TEXT NOT NULL, created_at INTEGER NOT NULL);
@@ -10,10 +11,10 @@ CREATE TABLE IF NOT EXISTS recovery_proposals(id INTEGER PRIMARY KEY, agent TEXT
 '''
 
 class RegressionSupervisor:
- def __init__(self,path):
-  self.db=sqlite3.connect(str(path),isolation_level=None)
+ def __init__(self,path,read_only=False):
+  self.db=connect_read_only(path) if read_only else sqlite3.connect(str(path),isolation_level=None)
   self.db.row_factory=sqlite3.Row
-  self.db.executescript(DDL)
+  if not read_only:self.db.executescript(DDL)
  def __enter__(self):return self
  def __exit__(self,*_):self.db.close()
  def record(self,agent,domain,revision,benchmark,score,evidence_ref,held_out=True):

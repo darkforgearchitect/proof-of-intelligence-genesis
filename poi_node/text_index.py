@@ -10,6 +10,8 @@ import sqlite3
 
 WORD = re.compile(r'\w+')
 MAX_TERMS = 32
+# Too common to tell one memory from another. Ignored unless the question has nothing else.
+COMMON = frozenset('a about an and are as at be been but by can could did do does for from had has have how i if in is it its me my of on or our should so than that the their them then there these they this to us was we were what when where which who why will with would you your'.split())
 
 
 def ensure_index(db, table, body):
@@ -41,7 +43,8 @@ def search(db, table, question, where, args, limit):
     A subject match counts twice as much as a body match.
     """
     # lower(), not casefold(): that would turn ß into ss, which the index does not do.
-    terms = list(dict.fromkeys(WORD.findall(question.lower())))[:MAX_TERMS]
+    terms = list(dict.fromkeys(WORD.findall(question.lower())))
+    terms = ([term for term in terms if term not in COMMON] or terms)[:MAX_TERMS]
     if not terms:
         return []
     index = table + '_text'

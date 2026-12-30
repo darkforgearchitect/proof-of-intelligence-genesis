@@ -2,7 +2,7 @@ import {memo, useEffect, useState, type FormEvent} from 'react';
 import {useSnapshot, type Filter, type Snapshot, type Status} from './api';
 import {ActivityChart} from './ActivityChart';
 import {ago, useNow} from './format';
-import {Alerts, Empty, Identities, Journal, Learning, LedgerFeed, Panel, Quality, Requests, Scores, Tiles} from './panels';
+import {Alerts, Empty, Findings, Identities, Journal, Learning, LedgerFeed, Panel, Quality, Requests, Scores, Tiles} from './panels';
 
 const LABELS: Record<Status, string> = {connecting: 'Connecting', live: 'Live', paused: 'Paused', offline: 'Reconnecting', locked: 'Locked'};
 
@@ -59,6 +59,7 @@ export function App() {
     <main>{!snapshot ? <Empty>{status === 'offline' ? 'The dashboard server is not responding. Retrying every 5 seconds.' : 'Loading…'}</Empty> : <>
       <Alerts snapshot={snapshot}/>
       <Tiles snapshot={snapshot}/>
+      <Panel title="Observer"><Findings observer={snapshot.observer}/></Panel>
       <section className={stale ? 'ledger stale' : 'ledger'} aria-busy={stale}>
         <div className="filters"><h2>Ledger</h2>
           <label>Range <select value={filter.days} onChange={event => setFilter({...filter, days: Number(event.target.value) as Filter['days']})}><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option></select></label>

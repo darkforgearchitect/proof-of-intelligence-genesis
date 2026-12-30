@@ -32,8 +32,9 @@ Approvals that were unused in the backup are voided, because they may have been 
 
 | Included | Not included |
 |---|---|
-| The 8 databases used by the governed CLI and learning cycles | Private signing keys: copy these separately |
+| All 9 PoI databases | Private signing keys: copy these separately |
 | Every evidence file that still matches its SHA-256 | Evidence files that were altered (listed as `altered_artifacts`) |
+| | The meaning-search index `vectors.db`, which rebuilds itself |
 | | Anything else in the directory (listed as `skipped`) |
 
 Each backup also audits the copy it made. If the ledger, a signed change or evidence fails that audit, the backup is still written, `ok` is `false` and the exit code is 1. Keep your older backups when that happens.
