@@ -7,9 +7,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import shutil
-import subprocess
 import time
 import uuid
 from pathlib import Path
@@ -22,8 +20,8 @@ SECONDS = 600
 SHOWN = 3000  # characters of output the model sees
 STEP = {'type': 'object', 'properties': {
     'state': {'type': 'string', 'enum': ['run', 'done', 'stuck']},
-    'say': {'type': 'string', 'description': 'run: what this command does and why. done: the result. stuck: what is missing.'},
-    'command': {'type': 'array', 'items': {'type': 'string'}, 'description': 'The program and each argument as separate items. Empty unless state is run.'}},
+    'say': {'type': 'string', 'description': 'run: in plain words, what this command does and why. done: the result. stuck: what is missing.'},
+    'command': {'type': 'string', 'description': 'One command line. Empty unless state is run.'}},
     'required': ['state', 'say', 'command']}
 # Leads for the person who decides, not a filter: no list can name every harmful command.
 RISKS = [
@@ -36,31 +34,33 @@ RISKS = [
 
 
 def risks(command):
-    text = ' '.join(command).lower()
-    return [name for name, pattern in RISKS if re.search(pattern, text)]
+    return [name for name, pattern in RISKS if re.search(pattern, command.lower())]
 
 
-def written(command):
-    """The exact command as one line. Control and unusual characters are escaped, so that nothing can hide."""
-    line = subprocess.list2cmdline(command) if os.name == 'nt' else shlex.join(command)
-    return visible(line)
+def shell(command):
+    """How a command line runs: in Windows PowerShell (PowerShell 7 when that is all there is), elsewhere in bash."""
+    if os.name != 'nt':
+        return ['bash', '-c', command]
+    # The two settings only make output readable here: UTF-8 text and no progress bars.
+    return ['powershell' if shutil.which('powershell') else 'pwsh', '-NoProfile', '-NonInteractive', '-Command',
+            "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'\n" + command]
 
 
 def visible(text):
+    """Control and other unprintable characters are escaped, so that nothing can hide."""
     return ''.join(letter if letter.isprintable() else '\n' if letter == '\n' else letter.encode('unicode_escape').decode('ascii') for letter in text)
 
 
 def _tools():
-    names = ('powershell', 'pwsh', 'cmd', 'bash', 'python', 'python3', 'git', 'cargo', 'rustc', 'go', 'node', 'npm', 'forge', 'anvil', 'psql', 'ffmpeg', '7z', 'tar', 'robocopy', 'ollama')
+    names = ('python', 'python3', 'git', 'cargo', 'rustc', 'go', 'node', 'npm', 'forge', 'anvil', 'psql', 'ffmpeg', '7z', 'tar', 'robocopy', 'ollama')
     return [name for name in names if shutil.which(name)]
 
 
 def _system(folder):
     total, free = memory()
-    shell = 'For anything that needs a shell use ["powershell", "-NoProfile", "-NonInteractive", "-Command", "..."].' if os.name == 'nt' else 'For anything that needs a shell use ["bash", "-c", "..."].'
     return (f'You complete a task on this computer by proposing one command at a time. A person reads each command and decides whether it runs.\n'
             f'The system is {"Windows" if os.name == "nt" else "Linux or macOS"} with {os.cpu_count()} processor threads, {free / GB:.0f} of {total / GB:.0f} GB of memory free. Commands start in {folder}.\n'
-            f'Programs here: {", ".join(_tools())}. {shell}\n'
+            f'Each command is one line of {"PowerShell" if os.name == "nt" else "bash"}. Other programs here: {", ".join(_tools())}.\n'
             'Rules: look before you change anything. Prefer commands that only read. Change only what the task needs, and only on this computer. Commands get no keyboard input. '
             'Never repeat a command that failed: change it. If the person refuses a command, propose another way or stop. '
             'Say done only when the output shows that the task is complete, and state only what the output shows. '
@@ -72,9 +72,9 @@ def propose(ollama, model, messages):
     reply = ollama.post('/api/chat', {'model': model, 'messages': messages, 'stream': False, 'think': False, 'format': STEP, 'options': {'temperature': 0.1, 'num_predict': 800}})
     try:
         step = json.loads(reply['message']['content'])
-        if step['state'] == 'run' and not (isinstance(step['command'], list) and step['command'] and all(isinstance(part, str) and '\0' not in part for part in step['command'])):
+        if step['state'] == 'run' and not (isinstance(step['command'], str) and step['command'].strip() and '\0' not in step['command'] and len(step['command']) <= 8000):
             raise ValueError('no command')
-        return {'state': step['state'], 'say': str(step['say']), 'command': step['command'] if step['state'] == 'run' else []}
+        return {'state': step['state'], 'say': str(step['say']), 'command': step['command'].strip() if step['state'] == 'run' else ''}
     except (KeyError, TypeError, ValueError) as error:
         raise OllamaError('the model did not propose a usable step; try again or use a larger model') from error
 
@@ -94,7 +94,7 @@ def perform(service, ollama, model, task, folder, approve, say, steps=STEPS, sec
         raise ValueError(f'no folder {folder}')
     if not task.strip() or len(task) > 4000:
         raise ValueError('the task must be 1 to 4000 characters')
-    number, ran, refused = uuid.uuid4().hex, [], 0
+    number, ran, refused, failed = uuid.uuid4().hex, [], 0, set()
     messages = [{'role': 'system', 'content': _system(folder)}, {'role': 'user', 'content': 'Task: ' + task}]
 
     def log(**entry):  # the journal cannot be changed afterwards
@@ -105,22 +105,28 @@ def perform(service, ollama, model, task, folder, approve, say, steps=STEPS, sec
             log(state=step['state'], result=step['say'][:4000])
             return {'state': step['state'], 'result': step['say'], 'ran': ran, 'refused': refused}
         command = step['command']
-        answer = approve(command, step['say'], risks(command))
         messages.append({'role': 'assistant', 'content': json.dumps(step)})
+        if command in failed:  # not worth the person's time
+            messages.append({'role': 'user', 'content': 'You proposed that exact command before, and it failed or was refused. Propose a different one, or say done or stuck.'})
+            continue
+        answer = approve(command, step['say'], risks(command))
         if answer != 'yes':
             refused += 1
-            log(command=command[:50], approved=False)
+            failed.add(command)
+            log(command=command, approved=False)
             if answer == 'stop':
                 return {'state': 'stopped', 'result': 'You stopped the task.', 'ran': ran, 'refused': refused}
             messages.append({'role': 'user', 'content': 'I refused that command, so it did not run.' + (f' {answer}' if answer else '')})
             continue
-        log(command=command[:50], approved=True)
+        log(command=command, approved=True)
         began = time.monotonic()
-        code, output, _ = start(command, folder, seconds, together=True, fixed={'NO_COLOR': '1', 'PYTHONIOENCODING': 'utf-8'})
+        code, output, _ = start(shell(command), folder, seconds, together=True, fixed={'NO_COLOR': '1', 'PYTHONIOENCODING': 'utf-8'})
         output = visible(ANSI.sub('', output)).strip()
+        if code != 0:
+            failed.add(command)
         state = f'stopped after {seconds} seconds' if code is None else f'exit code {code}'
-        ran.append({'command': written(command), 'result': state, 'seconds': round(time.monotonic() - began, 1)})
-        log(command=command[:50], result=state)
+        ran.append({'command': visible(command), 'result': state, 'seconds': round(time.monotonic() - began, 1)})
+        log(command=command, result=state)
         say(f'{output[:SHOWN] or "(no output)"}\n[{state}]')
         middle = '\n[cut]\n' if len(output) > SHOWN else ''
         messages.append({'role': 'user', 'content': f'It ran: {state}. Output:\n' + (output[:SHOWN * 2 // 3] + middle + output[-SHOWN // 3:] if middle else output or '(no output)')})

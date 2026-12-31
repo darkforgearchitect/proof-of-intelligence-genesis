@@ -119,6 +119,8 @@
     "use": "Portable, isolated code for browsers and plug-ins",
     "guide": [
       "Write the text format (WAT).",
+      "Read a parameter with local.get $a. Names such as i32.get_local do not exist.",
+      "To choose between two values: put both on the stack, then the condition, then select. The first is taken when the condition is not zero.",
       "There is no max or min for integers and no plain i32.lt: compare with i32.gt_s or i32.lt_u, then choose with select or if.",
       "Operands go on the stack first, then the instruction; what is left must match the result type.",
       "A module has no input or output unless the host gives it imports."
@@ -214,6 +216,7 @@
       "The last expression of a block is its value, without return or a semicolon.",
       "Reset every qubit before it is released; MResetZ measures and resets.",
       "Allocate with use q = Qubit(); and declare values with let, or mutable and set.",
+      "Loops are for i in 1..10 { } and conditions are if x == One { }, without round brackets.",
       "Type names start with a capital: Int, Double, Bool, Result, Unit. A measurement gives a Result (Zero or One), not an Int."
     ],
     "example": "example.qs",
@@ -269,6 +272,7 @@
     "use": "Smart contracts in a small, readable, Python-like language",
     "guide": [
       "There is no contract keyword and no contract block: the file itself is the contract, so functions start in the first column.",
+      "A function that returns a value names its type: def get() -> uint256: and storage is declared at the top, like owner: public(address).",
       "Reach storage through self: self.balances[msg.sender].",
       "Since 0.4 the constructor needs @deploy, a loop names its type (for i: uint256 in range(10)), and outside calls need extcall or staticcall.",
       "Each function is @external or @internal; add @view when it only reads."

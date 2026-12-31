@@ -55,13 +55,15 @@ class Handler(LocalHandler):
         path = urlsplit(self.path).path
         if path == '/api/v1/info':
             if self.authorized():
-                with self.server.open_service() as service:
-                    self.reply_json(200, {**self.server.info, 'personas': service.personas.all(), 'languages': [language['title'] for language in service.languages.all()]})
+                with self.server.open_service() as service:  # closed before the reply: a caller may delete or move the files next
+                    document = {**self.server.info, 'personas': service.personas.all(), 'languages': [language['title'] for language in service.languages.all()]}
+                self.reply_json(200, document)
             return
         if path == '/api/v1/lounge':
             if self.authorized():
                 with self.server.open_service() as service:
-                    self.reply_json(200, service.lounge(60, everything=True))
+                    document = service.lounge(60, everything=True)
+                self.reply_json(200, document)
             return
         self.reply_asset(path)
 

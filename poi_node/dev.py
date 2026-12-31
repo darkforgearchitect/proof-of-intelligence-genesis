@@ -177,7 +177,7 @@ def task(service, args):
         raise ValueError('a task needs you at the keyboard to approve each command')
 
     def approve(command, why, risks):
-        print(f'\n{tasks.visible(why)}\n\n    {tasks.written(command)}\n')
+        print(f'\n{tasks.visible(why)}\n\n    {tasks.visible(command)}\n')
         if risks:
             print('Look closely, this may be a command that ' + '; '.join(risks) + '.')
         try:

@@ -38,7 +38,7 @@ Model requests run one at a time. Compiler checks of several files (`verify a.rs
 python -m poi_node.dev task "Find the ten largest files in this folder" --folder C:\work
 ```
 
-The model proposes one command, you see exactly what would run and why, and it runs only when you say so. The output goes back to the model for the next step. Answer `s` to stop, or type what it should do instead. Commands that look like they delete, download, change Windows or reach another computer are pointed out and need the full word `yes`.
+The model proposes one PowerShell command line, you see exactly what would run and why, and it runs only when you say so. The output goes back to the model for the next step. Answer `s` to stop, or type what it should do instead. Commands that look like they delete, download, change Windows or reach another computer are pointed out and need the full word `yes`.
 
 - **Approval is your only protection.** An approved command runs with your rights, not in a sandbox, and the warnings are hints that can miss things. Refuse what you do not understand.
 - Commands start in the folder you name, but can reach others.
