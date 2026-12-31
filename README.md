@@ -58,6 +58,12 @@ python -m poi_node init --db poi.db
 python -m poi_node verify --db poi.db
 ```
 
+To run the signed workflow, memory service, backups and dashboard in a temporary folder and see what works on your computer:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows_check.ps1
+```
+
 To report existing evaluations:
 
 ```powershell

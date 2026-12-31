@@ -97,4 +97,4 @@ python -m poi_node.memory_cli --state "$HOME\.poi-private\state" review 12 suppo
 - Another agent's notes and messages could contain text that tries to steer your tool. The server tells tools to treat them as information, but a model can still be misled. Check before acting on unverified memory.
 - `message_inbox` marks messages read as it returns them. If a tool stops at that moment, use `include_read` to see them again.
 - Notes and messages are stored as plain text and are never removed automatically. Do not store secrets.
-- Developed and tested on Linux; the PowerShell commands have not been run on Windows.
+- Every change is tested on GitHub's Windows Server machines, not on Windows 11 itself. Search by meaning with a real Ollama model has only been tested on Linux. To check your computer, run [`scripts/windows_check.ps1`](scripts/windows_check.ps1).

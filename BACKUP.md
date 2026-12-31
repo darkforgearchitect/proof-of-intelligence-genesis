@@ -51,4 +51,4 @@ Each backup also audits the copy it made. If the ledger, a signed change or evid
 - The file's size and creation time are visible to anyone who has it.
 - Anyone with the backup key can read every backup and create convincing ones.
 - Unencrypted database copies exist briefly in the state directory during `backup`, and in your temporary directory during `backup-verify`. If the process is killed they stay behind: delete folders named `.backup-*` or `poi-verify-*`, and any `.partial` file in the backup directory.
-- Developed and tested on Linux; the PowerShell commands have not been run on Windows.
+- Every change is tested on GitHub's Windows Server machines, not on Windows 11 itself. To check your computer, run [`scripts/windows_check.ps1`](scripts/windows_check.ps1).
