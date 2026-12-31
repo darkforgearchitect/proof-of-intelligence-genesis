@@ -1,7 +1,7 @@
 import sqlite3,unittest
 from poi_node.learning import learn_claim,observe,assess,update_skill,competence
 class LearningTests(unittest.TestCase):
- def setUp(self):self.c=sqlite3.connect(':memory:')
+ def setUp(self):self.c=sqlite3.connect(':memory:');self.addCleanup(self.c.close)
  def test_claim_redundancy_and_contestation(self):
   x=learn_claim(self.c,'An independently testable research statement')
   self.assertEqual(assess(self.c,x)['status'],'unverified')

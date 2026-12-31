@@ -3,9 +3,14 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "deepml-poi-genesis"
-version = "0.4.0"
+version = "0.5.0"
 description = "Framework-agnostic evidence and persistent learning integration SDK"
 requires-python = ">=3.11"
 dependencies = []
+[project.optional-dependencies]
+trust = ["cryptography>=42"]
+browser = ["playwright>=1.49"]
 [tool.setuptools.packages.find]
 include = ["poi_node*"]
+[tool.setuptools.package-data]
+poi_node = ["live/*", "topics/*.json", "language_data/*"]

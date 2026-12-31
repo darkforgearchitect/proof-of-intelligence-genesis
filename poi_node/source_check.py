@@ -1,0 +1,185 @@
+"""Check one source file without running it. Started as a separate process, because it imports libraries.
+
+Usage: source_check.py KIND FILE [MODULE ...], where KIND is python, sql, wat, qasm or qsharp.
+Prints what is wrong and exits with 1, or prints nothing and exits with 0.
+"""
+import ast
+import difflib
+import importlib
+import importlib.util
+import inspect
+import re
+import sys
+
+
+# Standard-library modules that open a window, a browser or a test run when imported.
+NEVER_IMPORT = {'antigravity', 'this', 'idlelib', 'turtledemo', 'test', '__main__', '__phello__', '__hello__'}
+
+
+def python(source, modules):
+    """Syntax, plus modules, names and arguments that do not exist.
+
+    Imports only the standard library and the listed libraries, never another module the source names.
+    """
+    tree = ast.parse(source)
+    nodes = list(ast.walk(tree))
+    known, problems = {}, []
+
+    def report(node, text):
+        problems.append((node.lineno, f'line {node.lineno}: {text}'))
+    # An import inside try is how a program copes with a missing module.
+    # A program that asks which system it runs on may use names that this system lacks.
+    portable = re.search(r'\b(?:sys\.platform|os\.name|platform\.\w+\(|hasattr\(|_WINDOWS\b)', source) is not None
+    guarded = {id(inner) for node in nodes if isinstance(node, ast.Try) for inner in ast.walk(node)}
+    imported = []
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            imported += [(node, item.name.partition('.')[0]) for item in node.names]
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            imported.append((node, node.module.partition('.')[0]))
+    for node, root in imported:
+        if root not in sys.stdlib_module_names and id(node) not in guarded and root != '__main__' and importlib.util.find_spec(root) is None:
+            report(node, f'no module named {root!r} is installed here. Check that it really exists before you install it, or use the standard library')
+    modules = {*modules, *(sys.stdlib_module_names - NEVER_IMPORT)}
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            for item in node.names:
+                if item.name.partition('.')[0] in modules:
+                    try:
+                        module = importlib.import_module(item.name)
+                    except ImportError as error:
+                        if item.name.partition('.')[0] not in sys.stdlib_module_names:  # some exist on one system only
+                            report(node, error)
+                    else:
+                        root = item.name.partition('.')[0]
+                        known[item.asname or root] = module if item.asname else sys.modules[root]
+        elif isinstance(node, ast.ImportFrom) and not node.level and (node.module or '').partition('.')[0] in modules:
+            for item in node.names:
+                if item.name == '*':
+                    continue
+                try:
+                    module = importlib.import_module(node.module)
+                    if not hasattr(module, item.name):
+                        importlib.import_module(f'{node.module}.{item.name}')
+                    known[item.asname or item.name] = getattr(module, item.name)
+                except ImportError:
+                    if node.module in sys.modules and id(node) not in guarded:
+                        report(node, f'{node.module} has no {item.name!r}{_instead(sys.modules[node.module], item.name)}')
+    # A name bound more than once could be anything, so nothing is said about it.
+    bound = [node.id for node in nodes if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load)]
+    bound += [node.arg for node in nodes if isinstance(node, ast.arg)]
+    bound += [node.name for node in nodes if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
+    known = {name: value for name, value in known.items() if name not in bound}
+
+    def resolve(node):
+        """The library object an expression names, or None when that is not certain."""
+        if isinstance(node, ast.Name):
+            return known.get(node.id)
+        if isinstance(node, ast.Attribute):
+            parent = resolve(node.value)
+            if inspect.ismodule(parent) or inspect.isclass(parent):
+                return getattr(parent, node.attr, None)
+        return None
+    made = {}  # variable: the library class it was created from
+    for node in nodes:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.Call):
+            kind = resolve(node.value.func)
+            if inspect.isclass(kind) and bound.count(node.targets[0].id) == 1:
+                made[node.targets[0].id] = kind
+    for node in nodes:
+        if isinstance(node, ast.Attribute):
+            parent = resolve(node.value)
+            if (inspect.ismodule(parent) or inspect.isclass(parent)) and not hasattr(parent, node.attr):
+                if id(node) in guarded or not isinstance(node.ctx, ast.Load) or node.attr.startswith('_') or portable and parent.__name__.partition('.')[0] in sys.stdlib_module_names:
+                    continue
+                report(node, f'{parent.__name__} has no {node.attr!r}{_instead(parent, node.attr)}')
+            elif isinstance(node.value, ast.Name) and node.value.id in made and isinstance(node.ctx, ast.Load) and _lacks(made[node.value.id], node.attr):
+                report(node, f'{made[node.value.id].__name__} has no {node.attr!r}{_instead(made[node.value.id], node.attr)}')
+        elif isinstance(node, ast.Call) and not any(isinstance(item, ast.Starred) for item in node.args) and all(item.arg for item in node.keywords):
+            target, extra = resolve(node.func), 0
+            if target is None and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name) and node.func.value.id in made:
+                target = inspect.getattr_static(made[node.func.value.id], node.func.attr, None)
+                target, extra = (target, 1) if inspect.isfunction(target) else (None, 0)
+            if not callable(target):
+                continue
+            try:
+                signature = inspect.signature(target)
+            except (TypeError, ValueError):
+                continue
+            try:
+                signature.bind(*[None] * (len(node.args) + extra), **{item.arg: None for item in node.keywords})
+            except TypeError as error:
+                report(node, f'{ast.unparse(node.func)}: {error}')
+    return [text for _, text in sorted(set(problems))]
+
+
+def _instead(owner, name):
+    names = {item.lower(): item for item in dir(owner) if not item.startswith('_')}
+    close = difflib.get_close_matches(name.lower(), names, 3, 0.6)
+    return f'; did you mean {", ".join(names[item] for item in close)}?' if close else ''
+
+
+def _lacks(kind, name):
+    """True only when no class in the hierarchy defines the name, sets it on self, or answers for unknown names."""
+    if hasattr(kind, name) or any('__getattr__' in vars(base) or '__getattribute__' in vars(base) for base in kind.__mro__[:-1]):
+        return False
+    for base in kind.__mro__[:-1]:
+        try:
+            if re.search(rf'\bself\.{re.escape(name)}\b', inspect.getsource(base)):
+                return False
+        except (OSError, TypeError):
+            return False
+    return True
+
+
+def sql(source, _):
+    import pglast
+    try:
+        pglast.parse_sql(source)
+        pglast.parse_plpgsql(source)
+    except pglast.parser.ParseError as error:
+        place = error.args[1] if len(error.args) > 1 else None
+        where = f'line {source.count(chr(10), 0, place) + 1}: ' if isinstance(place, int) else ''
+        return [f'{where}{error.args[0]}']
+    return []
+
+
+def wat(source, _):
+    import wasmtime
+    try:
+        wasmtime.Module.validate(wasmtime.Engine(), wasmtime.wat2wasm(source))
+    except wasmtime.WasmtimeError as error:
+        return [str(error)]
+    return []
+
+
+def qasm(source, _):
+    from qdk import openqasm
+    return [str(item) for item in openqasm.analyze(source).diagnostics if 'error' in str(item.severity).lower()]
+
+
+def qsharp(source, _):
+    from qdk import qsharp as compiler
+    compiler.init()
+    try:
+        compiler.eval(source)
+    except compiler.QSharpError as error:
+        return [str(error)]
+    return []
+
+
+def main(argv):
+    kind, file, *modules = argv
+    with open(file, encoding='utf-8') as stream:
+        source = stream.read()
+    try:
+        problems = {'python': python, 'sql': sql, 'wat': wat, 'qasm': qasm, 'qsharp': qsharp}[kind](source, modules)
+    except SyntaxError as error:
+        problems = [f'line {error.lineno}: {error.msg}: {(error.text or "").strip()}']
+    sys.stdout.reconfigure(encoding='utf-8')
+    print('\n'.join(problems), end='')
+    return 1 if problems else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

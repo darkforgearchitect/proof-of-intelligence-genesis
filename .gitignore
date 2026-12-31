@@ -18,3 +18,8 @@ secure-artifacts/
 checkpoint-private*.json
 research-private/
 secrets/
+node_modules/
+polyglot/web/dist/
+*.tsbuildinfo
+*.poibak
+*.partial

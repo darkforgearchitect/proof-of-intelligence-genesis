@@ -1,0 +1,25 @@
+# One description, checked in every language you list. See AI_CODING.md.
+name = "word count"
+goal = "Count how many times a word occurs in a text, ignoring upper and lower case."
+languages = ["python", "go", "rust"]
+rules = [
+  "Words are separated by white space.",
+  "Match whole words only.",
+]
+output = "integer"
+
+[inputs]
+text = "text"
+word = "text"
+
+[[tests]]
+inputs = { text = "To be or not to be", word = "be" }
+output = 2
+
+[[tests]]
+inputs = { text = "Bees like to be busy", word = "BE" }
+output = 1
+
+[[tests]]
+inputs = { text = "", word = "be" }
+output = 0

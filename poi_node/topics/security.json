@@ -1,0 +1,644 @@
+{
+ "title": "Security research and defense",
+ "reviewed": "2026-12-31",
+ "areas": [
+  {
+   "id": "authorization",
+   "title": "Permission to test and safe testing",
+   "queries": [],
+   "terms": [],
+   "papers": [],
+   "gaps": [
+    "Rule for this library: finding a target is not permission to test it. Before touching a live system, have written permission or a bug bounty scope that names that asset, and follow its rules on methods, limits and disclosure.",
+    "Safe default for smart contracts: copy current chain state into a private local fork (for example with Anvil) and test there, so no real funds or users are touched. For cloud, telecom, satellite and network work use your own lab equipment or accounts. Many bounty programs forbid any testing on mainnet."
+   ]
+  },
+  {
+   "id": "smart-contracts",
+   "title": "Smart contract weaknesses",
+   "queries": [
+    "smart contract vulnerability detection evaluation",
+    "smart contract access control vulnerability",
+    "smart contract fuzzing invariant"
+   ],
+   "terms": [
+    "smart contract"
+   ],
+   "papers": [
+    {
+     "source": "https://scs.owasp.org/sctop10",
+     "title": "OWASP Smart Contract Top 10: 2026",
+     "year": 2026,
+     "venue": "OWASP",
+     "evidence": "guidance",
+     "finding": "Order for 2026: access control, business logic, price oracle manipulation, flash loan-facilitated attacks, lack of input validation, unchecked external calls, arithmetic errors, reentrancy, integer overflow, proxy and upgradeability. Use it as a review checklist."
+    },
+    {
+     "source": "10.1109/icse48619.2023.00036",
+     "title": "Turn the Rudder: A Beacon of Reentrancy Detection for Smart Contracts on Ethereum",
+     "year": 2023,
+     "venue": "ICSE",
+     "evidence": "demonstrated",
+     "finding": "Five reentrancy scanners flagged 21,212 of 139,424 contracts; manual review confirmed only 34. Treat a scanner hit as a lead, and prove it with a test before reporting it."
+    }
+   ],
+   "gaps": [
+    "Automatic scanners rarely understand what a protocol is meant to do, so business logic flaws need written invariants, invariant tests and human review."
+   ]
+  },
+  {
+   "id": "defi-lending-oracles",
+   "title": "DeFi protocols and price oracles",
+   "queries": [
+    "DeFi attacks systematization",
+    "price oracle manipulation DeFi detection"
+   ],
+   "terms": [
+    "defi",
+    "decentralized finance"
+   ],
+   "papers": [
+    {
+     "source": "10.1109/sp46215.2023.10179435",
+     "title": "SoK: Decentralized Finance (DeFi) Attacks",
+     "year": 2023,
+     "venue": "IEEE Symposium on Security and Privacy",
+     "evidence": "review",
+     "finding": "Compared 77 papers, 30 audit reports and 181 real incidents. Price oracle attacks and permissionless interactions were common in incidents but little covered in research."
+    },
+    {
+     "source": "10.3390/e25010060",
+     "title": "Oracles in Decentralized Finance: Attack Costs, Profits and Mitigation Measures",
+     "year": 2022,
+     "venue": "Entropy",
+     "evidence": "proposed",
+     "finding": "Gives a model for choosing safe settings when a protocol reads its price from an exchange pool. Root cause of many losses: a price that can be moved inside one transaction. Fix: make moving the price cost more than it can earn."
+    }
+   ],
+   "gaps": [
+    "Ask of every price feed: who can move it, at what cost, and in how short a time?"
+   ]
+  },
+  {
+   "id": "flash-loans",
+   "title": "Atomic flash loans",
+   "queries": [
+    "flash loan attacks DeFi",
+    "flash loan attack detection mitigation"
+   ],
+   "terms": [
+    "flash loan",
+    "flash-loan"
+   ],
+   "papers": [
+    {
+     "source": "https://eips.ethereum.org/EIPS/eip-3156",
+     "title": "ERC-3156: Flash Loans",
+     "year": 2020,
+     "venue": "Ethereum standard",
+     "evidence": "guidance",
+     "finding": "A flash loan lends without collateral and must be repaid, with any fee, before the same transaction ends. The standard warns that a receiver must check who called it and who started the loan, or its standing token approvals can be abused."
+    },
+    {
+     "source": "10.1145/3714393.3726503",
+     "title": "Protecting DeFi Platforms against Non-Price Flash Loan Attacks",
+     "year": 2024,
+     "venue": "ACM CODASPY",
+     "evidence": "demonstrated",
+     "finding": "FlashGuard watches pending transactions for flash loan attacks that do not rely on price changes and breaks the attack before it completes."
+    }
+   ],
+   "gaps": [
+    "A flash loan is a source of capital, not the weakness. It turns a small logic, pricing or rounding flaw into a large loss. Assume any caller can hold unlimited funds for one transaction.",
+    "Self-funded atomic arbitrage: the loan repays itself or the whole transaction reverts, so the usual loss is the transaction fee. Buying low and selling high between pools is different from placing trades around another user's order (a sandwich), which takes money from that user."
+   ]
+  },
+  {
+   "id": "dex-mev",
+   "title": "Decentralized exchanges, liquidity pools and MEV",
+   "queries": [
+    "maximal extractable value measurement",
+    "sandwich attack mitigation decentralized exchange",
+    "automated market maker security"
+   ],
+   "terms": [
+    "decentralized exchange",
+    "extractable value",
+    "market maker",
+    "sandwich"
+   ],
+   "papers": [
+    {
+     "source": "10.1145/3570639",
+     "title": "SoK: Decentralized Exchanges (DEX) with Automated Market Maker (AMM) Protocols",
+     "year": 2023,
+     "venue": "ACM Computing Surveys",
+     "evidence": "review",
+     "finding": "Describes the main pool designs in one framework, with slippage, divergence loss and the security and privacy problems that come from the design itself."
+    },
+    {
+     "source": "10.1109/sp54263.2024.00256",
+     "title": "Non-Atomic Arbitrage in Decentralized Finance",
+     "year": 2024,
+     "venue": "IEEE Symposium on Security and Privacy",
+     "evidence": "demonstrated",
+     "finding": "More than a quarter of volume on Ethereum's five biggest exchanges, from the merge to October 2023, was likely arbitrage against outside venues. Eleven searchers made over 80 percent of it, so competition is very concentrated."
+    },
+    {
+     "source": "10.48550/arxiv.2106.07371",
+     "title": "A2MM: Mitigating Frontrunning, Transaction Reordering and Consensus Instability in Decentralized Exchanges",
+     "year": 2021,
+     "venue": "arXiv preprint",
+     "evidence": "proposed",
+     "finding": "A pool design that performs arbitrage and routing inside the trade itself, leaving less for outside searchers."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "id": "bridges",
+   "title": "Multi-chain bridges",
+   "queries": [
+    "cross-chain bridge attacks",
+    "cross-chain bridge security detection"
+   ],
+   "terms": [
+    "bridge"
+   ],
+   "papers": [
+    {
+     "source": "https://medium.com/nomad-xyz-blog/nomad-bridge-hack-root-cause-analysis-875ad2e5aacd",
+     "title": "Nomad Bridge Hack: Root Cause Analysis",
+     "year": 2022,
+     "venue": "Nomad",
+     "evidence": "incident report",
+     "finding": "The trusted root was initialized to zero, which is also the default value for a message that was never proven, so forged messages were accepted. Fix: reject the zero value and test upgrades with unproven messages."
+    },
+    {
+     "source": "https://web.archive.org/web/20230927121615/https://blog.roninchain.com/p/back-to-building-ronin-security-breach",
+     "title": "Back to Building: Ronin Security Breach Postmortem",
+     "year": 2022,
+     "venue": "Sky Mavis, archived copy",
+     "evidence": "incident report",
+     "finding": "An employee was phished and the attacker reached 5 of 9 validator keys; the fifth came through an Axie DAO permission that was never revoked. The theft went unnoticed for 6 days. Fix: independent signers, expiring permissions and alerts on large outflows."
+    },
+    {
+     "source": "10.1145/3678890.3678894",
+     "title": "Security of Cross-chain Bridges: Attack Surfaces, Defenses, and Open Problems",
+     "year": 2024,
+     "venue": "RAID",
+     "evidence": "review",
+     "finding": "Lists 12 possible attack routes and sorts three years of real bridge attacks into 10 categories, with the weakness behind each."
+    },
+    {
+     "source": "10.1145/3721462.3770781",
+     "title": "XChainWatcher: Identifying Anomalies in Cross-Chain Bridges",
+     "year": 2025,
+     "venue": "Middleware",
+     "evidence": "demonstrated",
+     "finding": "A rule-based monitor that matches events on both chains found the Ronin and Nomad thefts in past data. Every release on one chain should have a matching deposit on the other."
+    },
+    {
+     "source": "10.1145/3548606.3560652",
+     "title": "zkBridge: Trustless Cross-chain Bridges Made Practical",
+     "year": 2022,
+     "venue": "ACM CCS",
+     "evidence": "demonstrated",
+     "finding": "A bridge that checks succinct cryptographic proofs of the other chain, so it does not have to trust a committee of signers."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "id": "cross-chain-swaps",
+   "title": "Multi-chain swaps and liquidity",
+   "queries": [
+    "atomic cross-chain swap security",
+    "cross-chain liquidity pool security"
+   ],
+   "terms": [
+    "cross-chain",
+    "atomic swap"
+   ],
+   "papers": [
+    {
+     "source": "10.1145/3212734.3212736",
+     "title": "Atomic Cross-Chain Swaps",
+     "year": 2018,
+     "venue": "ACM PODC",
+     "evidence": "proposed",
+     "finding": "Proves that swaps using hash and time locks leave no honest party worse off, and shows for which trade patterns such a protocol can exist at all."
+    },
+    {
+     "source": "10.1109/sp61157.2025.00245",
+     "title": "Warning! The Timeout T Cannot Protect You From Losing Coins: PipeSwap: Forcing the Timely Release of a Secret for Atomic Cross-Chain Swaps",
+     "year": 2025,
+     "venue": "IEEE Symposium on Security and Privacy",
+     "evidence": "demonstrated",
+     "finding": "Found a double-claiming attack on swaps that replace scripts with cryptographic locks: both sides can end up claimed by one party. Check time limits against network delay and congestion."
+    }
+   ],
+   "gaps": [
+    "Pools that hold funds on several chains inherit the weakest bridge or message system they accept. Check them with the bridges area as well."
+   ]
+  },
+  {
+   "id": "l1-consensus",
+   "title": "Layer 1 blockchains",
+   "queries": [
+    "proof-of-stake consensus attack",
+    "blockchain network layer eclipse attack"
+   ],
+   "terms": [
+    "blockchain",
+    "consensus",
+    "ethereum",
+    "bitcoin"
+   ],
+   "papers": [
+    {
+     "source": "10.48550/arxiv.2110.10086",
+     "title": "Three Attacks on Proof-of-Stake Ethereum",
+     "year": 2021,
+     "venue": "arXiv preprint",
+     "evidence": "proposed",
+     "finding": "Analysis of the design at that time: a party with very little stake could cause long chain reorganizations. It predates later protocol changes, so check the current specification."
+    },
+    {
+     "source": "10.1145/3705615",
+     "title": "Ethereum Proof-of-Stake and the Probabilistic Bouncing Attack",
+     "year": 2025,
+     "venue": "Distributed Ledger Technologies",
+     "evidence": "proposed",
+     "finding": "After earlier fixes, the authors still found an attack on liveness: finality is safe, but progress is only guaranteed with some probability."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "id": "l2-rollups",
+   "title": "Layer 2 rollups",
+   "queries": [
+    "rollup security analysis",
+    "layer 2 sequencer censorship security"
+   ],
+   "terms": [
+    "rollup",
+    "layer 2",
+    "layer-2"
+   ],
+   "papers": [
+    {
+     "source": "10.1016/j.bcra.2025.100388",
+     "title": "Security assumptions in permissionless blockchains and Layer 2 scalability solutions: A comprehensive taxonomy",
+     "year": 2025,
+     "venue": "Blockchain: Research and Applications",
+     "evidence": "review",
+     "finding": "Layer 2 systems need extra security assumptions on top of those of the chain below. For any rollup, ask who can pause it, upgrade it, order transactions, and whether users can exit without the operator."
+    },
+    {
+     "source": "10.1145/3658644.3690259",
+     "title": "Rolling in the Shadows: Analyzing the Extraction of MEV Across Layer-2 Rollups",
+     "year": 2024,
+     "venue": "ACM CCS",
+     "evidence": "demonstrated",
+     "finding": "Over nearly three years MEV was common on Arbitrum, Optimism and zkSync, with volume similar to Ethereum but much lower profit."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "id": "centralized-exchanges",
+   "title": "Centralized exchanges (CEX)",
+   "queries": [
+    "cryptocurrency exchange security proof of reserves",
+    "cryptocurrency exchange custody key management"
+   ],
+   "terms": [
+    "exchange"
+   ],
+   "papers": [
+    {
+     "source": "https://www.ic3.gov/PSA/2025/PSA250226",
+     "title": "North Korea Responsible for $1.5 Billion Bybit Hack",
+     "year": 2025,
+     "venue": "FBI",
+     "evidence": "incident report",
+     "finding": "The FBI attributed the theft of about 1.5 billion dollars from Bybit, on or about 21 February 2025, to North Korean actors it calls TraderTraitor."
+    },
+    {
+     "source": "https://sygnia.co/blog/sygnia-investigation-bybit-hack",
+     "title": "Bybit: What We Know So Far",
+     "year": 2025,
+     "venue": "Sygnia",
+     "evidence": "incident report",
+     "finding": "A wallet supplier's developer computer was compromised, and altered web code showed Bybit's signers a normal transaction while they signed a different one. Fix: check the transaction on a separate device, and treat the signing website as untrusted."
+    },
+    {
+     "source": "10.1145/2810103.2813674",
+     "title": "Provisions: Privacy-preserving Proofs of Solvency for Bitcoin Exchanges",
+     "year": 2015,
+     "venue": "ACM CCS",
+     "evidence": "demonstrated",
+     "finding": "An exchange can prove that it holds enough to pay every customer without revealing its addresses, totals or customers."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "id": "dapps-wallets",
+   "title": "Dapps and wallets",
+   "queries": [
+    "Ethereum phishing transaction detection",
+    "token approval risk wallet",
+    "dApp front-end security"
+   ],
+   "terms": [
+    "wallet",
+    "phishing",
+    "dapp",
+    "approval"
+   ],
+   "papers": [
+    {
+     "source": "10.1145/3545948.3545963",
+     "title": "Penny Wise and Pound Foolish: Quantifying the Risk of Unlimited Approval of ERC20 Tokens on Ethereum",
+     "year": 2022,
+     "venue": "RAID",
+     "evidence": "demonstrated",
+     "finding": "60 percent of token approvals studied were unlimited, so one compromised dapp could take a user's whole balance of that token. Fix: approve only the amount needed and revoke old approvals."
+    },
+    {
+     "source": "10.14722/ndss.2025.230311",
+     "title": "Dissecting Payload-based Transaction Phishing on Ethereum",
+     "year": 2025,
+     "venue": "NDSS",
+     "evidence": "demonstrated",
+     "finding": "Sorted 5,000 phishing transactions into four main tactics and built a rule-based detector with an F1 score over 99 percent on the authors' data."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "id": "cloud",
+   "title": "Cloud",
+   "queries": [
+    "cloud misconfiguration identity access management detection",
+    "cloud resource hijacking"
+   ],
+   "terms": [
+    "cloud"
+   ],
+   "papers": [
+    {
+     "source": "https://cloud.google.com/blog/topics/threat-intelligence/unc5537-snowflake-data-theft-extortion",
+     "title": "UNC5537 Targets Snowflake Customer Instances for Data Theft and Extortion",
+     "year": 2024,
+     "venue": "Mandiant",
+     "evidence": "incident report",
+     "finding": "Attackers logged in with customer passwords stolen by malware, some of them years old; the platform itself was not breached. Causes: no multi-factor login, passwords never changed, no network allow list. Any of the three could have stopped it."
+    },
+    {
+     "source": "10.1145/3560810.3564264",
+     "title": "Detecting Anomalous Misconfigurations in AWS Identity and Access Management Policies",
+     "year": 2022,
+     "venue": "ACM Cloud Computing Security Workshop",
+     "evidence": "demonstrated",
+     "finding": "Treats access policies as a graph and flags unusual permissions, tested on three companies' real policies. It complements fixed rules, with slightly lower precision."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "id": "network-routing",
+   "title": "Network infrastructure and routing",
+   "queries": [
+    "BGP hijacking detection",
+    "RPKI route origin validation measurement"
+   ],
+   "terms": [
+    "bgp",
+    "rpki",
+    "routing"
+   ],
+   "papers": [
+    {
+     "source": "10.48550/arxiv.2408.12359",
+     "title": "SoK: An Introspective Analysis of RPKI Security",
+     "year": 2025,
+     "venue": "USENIX Security",
+     "evidence": "demonstrated",
+     "finding": "RPKI, which protects internet routes against hijacking, covered almost half of address blocks, and 27 percent of networks checked it. 56 percent of the validators measured had at least one documented vulnerability. Fix: publish route records and keep validators patched."
+    },
+    {
+     "source": "10.1109/tnet.2018.2869798",
+     "title": "ARTEMIS: Neutralizing BGP Hijacking Within a Minute",
+     "year": 2018,
+     "venue": "IEEE/ACM Transactions on Networking",
+     "evidence": "demonstrated",
+     "finding": "A network can watch public route feeds itself and, as the title says, counter a hijack of its addresses within a minute."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "id": "domains",
+   "title": "Domains and DNS",
+   "queries": [
+    "dangling DNS records takeover",
+    "domain hijacking measurement"
+   ],
+   "terms": [
+    "dns",
+    "domain"
+   ],
+   "papers": [
+    {
+     "source": "10.1145/2976749.2978387",
+     "title": "All Your DNS Records Point to Us: Understanding the Security Threats of Dangling DNS Records",
+     "year": 2016,
+     "venue": "ACM CCS",
+     "evidence": "demonstrated",
+     "finding": "Found 467 exploitable leftover DNS records in 277 of the top 10,000 domains and 52 .edu zones. Whoever obtains the abandoned resource controls the name. Fix: delete the DNS record before releasing the resource."
+    },
+    {
+     "source": "10.48550/arxiv.2403.19368",
+     "title": "Cloudy with a Chance of Cyberattacks: Dangling Resources Abuse on Cloud Platforms",
+     "year": 2024,
+     "venue": "arXiv preprint",
+     "evidence": "demonstrated",
+     "finding": "First confirmed real hijacks of abandoned cloud resources. Attackers prefer services where they can choose the resource name themselves. Watching for content changes alone is not enough."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "id": "telecom",
+   "title": "Telecom",
+   "queries": [
+    "SS7 Diameter signaling attack detection",
+    "5G core network security analysis"
+   ],
+   "terms": [
+    "ss7",
+    "diameter",
+    "5g",
+    "4g",
+    "lte",
+    "mobile network"
+   ],
+   "papers": [
+    {
+     "source": "https://www.cisa.gov/resources-tools/resources/enhanced-visibility-and-hardening-guidance-communications-infrastructure",
+     "title": "Enhanced Visibility and Hardening Guidance for Communications Infrastructure",
+     "year": 2024,
+     "venue": "CISA, NSA, FBI and partners",
+     "evidence": "guidance",
+     "finding": "Written after a large espionage campaign against telecom companies. Manage devices only from a separate out-of-band network, deny traffic by default, turn off Telnet and other plaintext services, require phishing-resistant multi-factor login, and watch for configuration changes."
+    },
+    {
+     "source": "10.3390/info14090509",
+     "title": "An Empirical Study of Deep Learning-Based SS7 Attack Detection",
+     "year": 2023,
+     "venue": "Information",
+     "evidence": "demonstrated",
+     "finding": "Signalling in 2G to 4G networks is most exposed when phones roam, through false location updates. The study compared 13 learning models on real and simulated SS7 data, because fixed rules work poorly there."
+    },
+    {
+     "source": "10.1109/access.2022.3151000",
+     "title": "A Systematic Analysis of 5G Networks With a Focus on 5G Core Security",
+     "year": 2022,
+     "venue": "IEEE Access",
+     "evidence": "review",
+     "finding": "Reviews the 5G trust model and core. Many 5G networks still lean on 4G and older parts, so older weaknesses remain relevant."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "id": "satellite",
+   "title": "Satellite infrastructure",
+   "queries": [
+    "satellite firmware security analysis",
+    "satellite communication security attack"
+   ],
+   "terms": [
+    "satellite",
+    "spacecraft"
+   ],
+   "papers": [
+    {
+     "source": "https://viasat.com/perspectives/corporate/2022/ka-sat-network-cyber-attack-overview",
+     "title": "KA-SAT Network cyber attack overview",
+     "year": 2022,
+     "venue": "Viasat",
+     "evidence": "incident report",
+     "finding": "The way in was on the ground: a misconfigured VPN led to the management network, which sent real commands that erased modem memory. Tens of thousands of modems went offline. Fix: separate the management network and limit commands that reach many devices."
+    },
+    {
+     "source": "10.1109/sp46215.2023.10351029",
+     "title": "Space Odyssey: An Experimental Software Security Analysis of Satellites",
+     "year": 2023,
+     "venue": "IEEE Symposium on Security and Privacy",
+     "evidence": "demonstrated",
+     "finding": "All three real satellite firmware images examined had security-critical vulnerabilities. Obscurity had been treated as protection."
+    },
+    {
+     "source": "10.1145/3658644.3670390",
+     "title": "A Comprehensive Analysis of Security Vulnerabilities and Attacks in Satellite Modems",
+     "year": 2024,
+     "venue": "ACM CCS",
+     "evidence": "demonstrated",
+     "finding": "Found 16 vulnerabilities in satellite modems across the radio link, the ground network and the hardware. Modems are easier to reach than satellites."
+    },
+    {
+     "source": "10.1109/sp63933.2026.00213",
+     "title": "SatBleed: Security of Commoditized Communication Modules in Satellites",
+     "year": 2026,
+     "venue": "IEEE Symposium on Security and Privacy",
+     "evidence": "demonstrated",
+     "finding": "Off-the-shelf radio modules in small satellites had severe weaknesses; the authors infer that at least 28 missions in orbit could be taken over. Fix: authenticate commands and do not trust the radio module."
+    }
+   ],
+   "gaps": [
+    "Test satellites and ground stations only in a lab. Sending to a real satellite without a licence and the operator's permission is illegal in most countries."
+   ]
+  },
+  {
+   "id": "llm-agents",
+   "title": "LLM and AI agent security",
+   "queries": [
+    "indirect prompt injection LLM agents",
+    "LLM agent security defense tool use"
+   ],
+   "terms": [
+    "prompt injection",
+    "llm",
+    "language model"
+   ],
+   "papers": [
+    {
+     "source": "10.1145/3605764.3623985",
+     "title": "Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection",
+     "year": 2023,
+     "venue": "ACM AISec",
+     "evidence": "demonstrated",
+     "finding": "Instructions hidden in a web page or file that a model reads can take over the application, including data theft. Shown on real systems. Root cause: a model does not reliably separate data from instructions."
+    },
+    {
+     "source": "10.18653/v1/2025.findings-naacl.395",
+     "title": "Adaptive Attacks Break Defenses Against Indirect Prompt Injection Attacks on LLM Agents",
+     "year": 2025,
+     "venue": "Findings of NAACL",
+     "evidence": "demonstrated",
+     "finding": "All eight defenses tested were bypassed by attacks designed for them, with over 50 percent success. Test a defense against attackers who know it."
+    },
+    {
+     "source": "10.14722/ndss.2026.240394",
+     "title": "Attention is All You Need to Defend Against Indirect Prompt Injection Attacks in LLMs",
+     "year": 2026,
+     "venue": "NDSS",
+     "evidence": "demonstrated",
+     "finding": "A detector that uses the model's own attention to find and remove injected text beat 15 other defenses in the authors' tests."
+    }
+   ],
+   "gaps": [
+    "No defense read here is complete. Limit what the agent can do: few tools, no secrets within reach, and a person approving anything that matters. This project follows that rule: its chat model cannot sign or approve."
+   ]
+  },
+  {
+   "id": "jailbreaking",
+   "title": "Jailbreaking and model robustness",
+   "queries": [
+    "jailbreak attacks defenses large language models",
+    "LLM red teaming evaluation"
+   ],
+   "terms": [
+    "jailbreak",
+    "red team",
+    "red-team"
+   ],
+   "papers": [
+    {
+     "source": "10.48550/arxiv.2407.04295",
+     "title": "Jailbreak Attacks and Defenses Against Large Language Models: A Survey",
+     "year": 2024,
+     "venue": "arXiv preprint",
+     "evidence": "review",
+     "finding": "Sorts attacks into black-box and white-box, and defenses into prompt level and model level, and compares how they are measured."
+    },
+    {
+     "source": "10.48550/arxiv.2310.03684",
+     "title": "SmoothLLM: Defending Large Language Models Against Jailbreaking Attacks",
+     "year": 2025,
+     "venue": "Transactions on Machine Learning Research",
+     "evidence": "demonstrated",
+     "finding": "Slightly changing several copies of a prompt and combining the answers exposes machine-made jailbreak text, because such text breaks easily. It costs some normal performance and extra model calls."
+    }
+   ],
+   "gaps": [
+    "Test your own models, or a vendor's within its red-team or bounty rules. Record the model version, the settings and how often an attack worked out of how many tries; one success is not a rate."
+   ]
+  }
+ ]
+}

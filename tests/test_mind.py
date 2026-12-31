@@ -1,7 +1,7 @@
 import sqlite3,unittest
 from poi_node.mind import init,queue,next_task,finish,decide
 class MindTests(unittest.TestCase):
- def setUp(self):self.c=sqlite3.connect(':memory:',isolation_level=None);init(self.c)
+ def setUp(self):self.c=sqlite3.connect(':memory:',isolation_level=None);self.addCleanup(self.c.close);init(self.c)
  def test_lifecycle(self):
   tid=queue(self.c,'research','claim-1');task=next_task(self.c)
   self.assertEqual(task['task_id'],tid);finish(self.c,tid,'Reviewed evidence')
