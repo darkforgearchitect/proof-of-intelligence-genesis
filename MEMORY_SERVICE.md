@@ -38,6 +38,7 @@ python examples/ollama_memory_chat.py --model qwen3:1.7b "What database did we c
 | `memory_propose` | Suggests a note for signed long-term memory |
 | `message_send`, `message_inbox` | Leaves and reads messages between agents |
 | `observer_report` | Lists what needs a person |
+| `memory_add_image`, `memory_add_audio` | Reads a file into notes; off unless you [turn it on](VISION_AND_SPEECH.md#files) |
 
 **No tool can sign, review, change or delete anything.** Every result carries a trust level:
 

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoI Live</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/live.css">
+<script type="module" src="/live.js"></script>
+</head>
+<body>
+<header>
+  <h1>PoI Live</h1>
+  <span id="space" class="muted"></span>
+  <span id="problem" role="alert"></span>
+</header>
+<main>
+  <section aria-labelledby="mic-title">
+    <h2 id="mic-title">Microphone <span id="mic-state" class="state">Off</span></h2>
+    <div class="row">
+      <button id="talk">Hold to talk <kbd>Space</kbd></button>
+      <button id="listen" aria-pressed="false">Keep listening</button>
+    </div>
+    <meter id="level" min="0" max="1" value="0" aria-label="Microphone level"></meter>
+    <p class="muted" id="mic-help"></p>
+    <label class="check"><input type="checkbox" id="speak" checked> Read answers aloud</label>
+  </section>
+  <section aria-labelledby="cam-title">
+    <h2 id="cam-title">Camera <span id="cam-state" class="state">Off</span></h2>
+    <div class="row">
+      <button id="camera" aria-pressed="false">Start camera</button>
+      <button id="look" disabled>Describe now</button>
+      <label>Watch <select id="watch" disabled><option value="0">Off</option><option value="10">every 10 s</option><option value="30">every 30 s</option><option value="60">every minute</option></select></label>
+    </div>
+    <video id="video" muted playsinline hidden></video>
+    <p class="muted">Watching describes a new picture only when the view has changed.</p>
+  </section>
+  <section class="wide" aria-labelledby="log-title">
+    <h2 id="log-title">Conversation</h2>
+    <div class="row">
+      <label>Talk with my <select id="persona"></select></label>
+      <button type="button" id="edit" aria-expanded="false">Create a persona</button>
+    </div>
+    <form id="new-persona" hidden>
+      <label for="title">Name</label><input id="title" maxlength="60" required placeholder="Security Reviewer">
+      <label for="role">Who should it be?</label><textarea id="role" rows="4" maxlength="4000" required placeholder="You are a security reviewer. Look for…"></textarea>
+      <div class="row"><button>Save persona</button></div>
+    </form>
+    <form id="typed" class="row"><input id="text" aria-label="Message or command" placeholder="Write a message or a command" autocomplete="off"><button>Send</button><button type="button" id="clear" class="quiet">Clear</button></form>
+    <p id="busy" class="muted" role="status" hidden>Thinking…</p>
+    <p id="help" class="muted"></p>
+    <ol id="log" aria-live="polite"></ol>
+    <p id="empty" class="muted">Nothing yet. What you say and show appears here and is not saved unless you save it.</p>
+  </section>
+</main>
+</body>
+</html>

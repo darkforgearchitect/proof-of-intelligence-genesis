@@ -39,7 +39,7 @@ KEY_PREFIX = 'poi-backup-key-v1:'
 VAULT = 'private-artifacts'
 MANIFEST = 'manifest.json'
 # Runtime, then ledger, then working: the order PromotionService takes its locks in.
-DATABASES = tuple(SOURCES[name] for name in ('governance', 'ledger', 'working', 'identities', 'journal', 'cognition', 'knowledge', 'regressions', 'observer'))
+DATABASES = tuple(SOURCES[name] for name in ('governance', 'ledger', 'working', 'identities', 'journal', 'cognition', 'knowledge', 'regressions', 'observer')) + ('personas.db',)
 DERIVED = 'vectors.db'  # search index, rebuilt on demand
 ARTIFACT = re.compile(r'[0-9a-f]{64}')
 

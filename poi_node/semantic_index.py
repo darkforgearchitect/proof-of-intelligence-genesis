@@ -5,14 +5,11 @@ cache can be deleted at any time.
 """
 from __future__ import annotations
 import hashlib
-import json
 import math
 import operator
 import sqlite3
-import urllib.error
-import urllib.request
 from array import array
-from urllib.parse import urlsplit
+from .ollama import DEFAULT_URL, Ollama, OllamaError
 
 # Query and document prefixes these models were trained with; others get the plain text.
 PREFIXES = {'nomic-embed-text': ('search_query: ', 'search_document: '),
@@ -21,18 +18,10 @@ BATCH = 32
 _dot = getattr(math, 'sumprod', None) or (lambda a, b: sum(map(operator.mul, a, b)))  # sumprod needs Python 3.12
 
 
-class EmbeddingError(RuntimeError):
-    """The embedding model could not be used; word search still works."""
-
-
 class OllamaEmbedder:
-    def __init__(self, model, url='http://127.0.0.1:11434', timeout=60):
-        parts = urlsplit(url)
-        if parts.scheme != 'http' or parts.hostname not in ('127.0.0.1', 'localhost', '::1'):
-            raise ValueError('the embedding server must be on this computer')
-        self.model, self.url, self.timeout = model, url.rstrip('/'), timeout
+    def __init__(self, model, url=DEFAULT_URL):
+        self.model, self.ollama = model, Ollama(url)
         self._query, self._document = PREFIXES.get(model.partition(':')[0], ('', ''))
-        self._open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open  # ignore proxy settings
 
     def query(self, text):
         return self._embed([self._query + text])[0]
@@ -41,17 +30,13 @@ class OllamaEmbedder:
         return self._embed([self._document + text for text in texts])
 
     def _embed(self, texts):
-        body = json.dumps({'model': self.model, 'input': texts, 'truncate': True}).encode('utf-8')
-        request = urllib.request.Request(self.url + '/api/embed', body, {'Content-Type': 'application/json'})
+        reply = self.ollama.post('/api/embed', {'model': self.model, 'input': texts, 'truncate': True})
         try:
-            with self._open(request, timeout=self.timeout) as response:
-                vectors = [_unit(vector) for vector in json.load(response)['embeddings']]
-        except urllib.error.HTTPError as error:
-            raise EmbeddingError(f'Ollama refused {self.model}: {error.read(500).decode("utf-8", "replace")}') from error
-        except (OSError, ValueError, KeyError, TypeError) as error:
-            raise EmbeddingError(f'Ollama is not answering at {self.url}: {error}') from error
+            vectors = [_unit(vector) for vector in reply['embeddings']]
+        except (ValueError, KeyError, TypeError) as error:
+            raise OllamaError(f'{self.model} returned unusable embeddings') from error
         if len(vectors) != len(texts):
-            raise EmbeddingError('Ollama returned the wrong number of embeddings')
+            raise OllamaError('Ollama returned the wrong number of embeddings')
         return vectors
 
 

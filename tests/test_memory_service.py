@@ -14,7 +14,8 @@ from poi_node.mcp_server import LEGACY, META, McpServer
 from poi_node.memory_service import MemoryService
 from poi_node.observer import Observer
 from poi_node.regression_supervisor import RegressionSupervisor
-from poi_node.semantic_index import EmbeddingError, OllamaEmbedder, SemanticIndex, _unit
+from poi_node.ollama import OllamaError
+from poi_node.semantic_index import OllamaEmbedder, SemanticIndex, _unit
 
 
 class FakeEmbedder:
@@ -27,7 +28,7 @@ class FakeEmbedder:
 
     def _vector(self, text):
         if self.broken:
-            raise EmbeddingError('model stopped')
+            raise OllamaError('model stopped')
         words = text.lower().replace(':', ' ').split()
         return _unit([sum(word in axis for word in words) + .01 for axis in self.AXES])
 
@@ -194,13 +195,13 @@ class SemanticTests(ServiceCase):
             with mock.patch.dict('os.environ', {'http_proxy': 'http://127.0.0.1:1'}):
                 self.assertEqual([round(x, 3) for x in OllamaEmbedder('nomic-embed-text:latest', url).query('q')], [.6, .8])
             self.assertEqual(requests[0], ('/api/embed', {'model': 'nomic-embed-text:latest', 'input': ['search_query: q'], 'truncate': True}))
-            with self.assertRaisesRegex(EmbeddingError, 'model not found'):
+            with self.assertRaisesRegex(OllamaError, 'model not found'):
                 OllamaEmbedder('gone', url).query('q')
         finally:
             server.shutdown()
             thread.join()
             server.server_close()
-        with self.assertRaises(EmbeddingError):
+        with self.assertRaises(OllamaError):
             OllamaEmbedder('m', url).query('q')
         for remote in ('http://example.com', 'https://127.0.0.1', 'http://127.0.0.1.example.com'):
             with self.assertRaises(ValueError):

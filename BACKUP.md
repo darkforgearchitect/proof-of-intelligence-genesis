@@ -32,7 +32,7 @@ Approvals that were unused in the backup are voided, because they may have been 
 
 | Included | Not included |
 |---|---|
-| All 9 PoI databases | Private signing keys: copy these separately |
+| All 10 PoI databases | Private signing keys: copy these separately |
 | Every evidence file that still matches its SHA-256 | Evidence files that were altered (listed as `altered_artifacts`) |
 | | The meaning-search index `vectors.db`, which rebuilds itself |
 | | Anything else in the directory (listed as `skipped`) |

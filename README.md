@@ -18,6 +18,7 @@ Build a portable intelligence-support layer that can **observe, remember, retrie
 | Memory service | Shared memory for any AI tool over MCP or function calling: search, notes, agent messages ([guide](MEMORY_SERVICE.md)) | Local only; agent names are not authenticated |
 | Memory search | Full-text ranking, plus optional search by meaning with a local Ollama model | Compares every memory in a namespace per search |
 | Observer | Lists contradictions, regressions, unanswered questions and pending proposals for a person | Fixed rules; does not judge truth |
+| Vision, speech and personas | Live camera, microphone, voice commands and conversation in a chosen role, using local Ollama models ([guide](VISION_AND_SPEECH.md)) | Models mishear and misread; results stay unverified |
 | Research discovery | Google Grounding and Crossref adapters | Discovered sources are not automatically verified |
 | Cognitive workspace | Bounded cooperating message handlers | Not a conscious mind or autonomous executor |
 | Cognitive journal | Durable events, deduplication and replay cursors | Local-only event bus |
@@ -58,7 +59,7 @@ python -m poi_node init --db poi.db
 python -m poi_node verify --db poi.db
 ```
 
-To run the signed workflow, memory service, backups and dashboard in a temporary folder and see what works on your computer:
+To run the signed workflow, memory service, backups, dashboard and live page in a temporary folder and see what works on your computer:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\windows_check.ps1

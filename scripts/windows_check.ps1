@@ -11,7 +11,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 $dir = Join-Path ([IO.Path]::GetTempPath()) ('poi check ' + [char]0xE9 + ' ' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $state = Join-Path $dir 'state'
 $failed = 0
-$dashboard = $null
+$pages = @()
 
 function Invoke-Module([int]$Expect, [string]$Module, [string[]]$Arguments) {
     $text = & $Python -m "poi_node.$Module" --state $state @Arguments | Out-String
@@ -29,6 +29,20 @@ function Submit-Change([string]$Request) {
     foreach ($id in 'eval-a', 'eval-b') { $null = Poi attest --request $Request --id $id --key "$dir/$id.pem" --out "$Request.$id" }
     $null = Poi approve --request $Request --id owner --key "$dir/owner.pem" --out "$Request.approval"
     Poi apply --request $Request --approval "$Request.approval" --attestation "$Request.eval-a" --attestation "$Request.eval-b"
+}
+
+# Starts a local page and returns its address and access token.
+function Start-Page([string]$Module, [string[]]$Arguments) {
+    $page = Start-Process $Python -PassThru -NoNewWindow -RedirectStandardOutput "$dir/$Module.txt" -RedirectStandardError "$dir/$Module-errors.txt" `
+        -ArgumentList (@('-m', "poi_node.$Module", '--port', '0', '--state', "`"$state`"") + $Arguments)
+    $script:pages += $page
+    $link = $null
+    for ($try = 0; $try -lt 100 -and -not $link; $try++) {
+        Start-Sleep -Milliseconds 200
+        $link = Select-String -Path "$dir/$Module.txt" -Pattern '(http://\S+)/#token=(\S+)'
+    }
+    Assert $link "it did not start. $(Get-Content "$dir/$Module-errors.txt" -Raw)"
+    $link.Matches[0].Groups[1, 2].Value
 }
 
 Push-Location $repo
@@ -90,22 +104,25 @@ try {
             $null = New-Item -ItemType Directory $web
             Set-Content -Path "$web/index.html" -Value 'placeholder'
         }
-        $script:dashboard = Start-Process $Python -PassThru -NoNewWindow -RedirectStandardOutput "$dir/dashboard.txt" -RedirectStandardError "$dir/dashboard-errors.txt" `
-            -ArgumentList '-m', 'poi_node.dashboard_http', '--port', '0', '--state', "`"$state`"", '--web', "`"$web`""
-        $link = $null
-        for ($try = 0; $try -lt 100 -and -not $link; $try++) {
-            Start-Sleep -Milliseconds 200
-            $link = Select-String -Path "$dir/dashboard.txt" -Pattern '(http://\S+)/#token=(\S+)'
-        }
-        Assert $link "it did not start. $(Get-Content "$dir/dashboard-errors.txt" -Raw)"
-        $address, $token = $link.Matches[0].Groups[1, 2].Value
+        $address, $token = Start-Page 'dashboard_http' @('--web', "`"$web`"")
         Assert ((Invoke-WebRequest "$address/" -UseBasicParsing).StatusCode -eq 200) 'the page did not load'
         $data = Invoke-RestMethod "$address/api/v1/state" -Headers @{ Authorization = "Bearer $token" }
         Assert ($data.ledger.entries -ge 1) 'the dashboard returned no ledger data'
     }
+    Step 'Create a persona and use the live page (no camera, microphone or model)' {
+        $null = Memory personas --save 'Check Reviewer' --instructions 'Look for mistakes.'
+        $address, $token = Start-Page 'live_http' @()
+        Assert ((Invoke-WebRequest "$address/" -UseBasicParsing).StatusCode -eq 200) 'the page did not load'
+        $headers = @{ Authorization = "Bearer $token" }
+        $say = { param($Text) Invoke-RestMethod "$address/api/v1/command" -Method Post -Headers $headers -Body (@{ text = $Text } | ConvertTo-Json) }
+        Assert ((& $say 'be my check reviewer').items[0].name -eq 'check-reviewer') 'the persona was not found'
+        $null = & $say 'remember that the live page works'
+        Assert ((& $say 'search for live page').items[0].trust -eq 'unverified') 'the note was not found'
+        Assert ((& $say 'approve the request').action -eq 'refused') 'approval by command was not refused'
+    }
 }
 finally {
-    if ($dashboard -and -not $dashboard.HasExited) { $dashboard.Kill(); $dashboard.WaitForExit() }
+    foreach ($page in $pages) { if (-not $page.HasExited) { $page.Kill(); $page.WaitForExit() } }
     Pop-Location
     if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
 }

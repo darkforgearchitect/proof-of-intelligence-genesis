@@ -9,6 +9,8 @@ import sqlite3
 import sys
 from importlib.metadata import PackageNotFoundError, version
 from .memory_service import INSTRUCTIONS, to_json
+from .ollama import OllamaError
+from .personas import RULES
 
 MODERN = ('2026-07-28',)
 LEGACY = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
@@ -31,8 +33,9 @@ def _server_info():
 
 
 class McpServer:
-    def __init__(self, service):
-        self.service = service
+    def __init__(self, service, personas=None):
+        self.service, self.personas = service, personas
+        self.capabilities = {'tools': {}, **({'prompts': {}} if personas else {})}
         self.info = _server_info()
 
     def handle(self, message):
@@ -64,22 +67,31 @@ class McpServer:
     def _dispatch(self, method, params):
         if method == 'initialize':
             asked = params.get('protocolVersion')
-            return {'protocolVersion': asked if asked in LEGACY else LEGACY[0], 'capabilities': {'tools': {}}, 'serverInfo': self.info, 'instructions': INSTRUCTIONS}
+            return {'protocolVersion': asked if asked in LEGACY else LEGACY[0], 'capabilities': self.capabilities, 'serverInfo': self.info, 'instructions': INSTRUCTIONS}
         modern = self._is_modern(params.get('_meta'))
         if method == 'server/discover':
-            result = {'supportedVersions': [*MODERN, *LEGACY], 'capabilities': {'tools': {}}, 'instructions': INSTRUCTIONS}
+            result = {'supportedVersions': [*MODERN, *LEGACY], 'capabilities': self.capabilities, 'instructions': INSTRUCTIONS}
         elif method == 'tools/list':
             result = {'tools': [{'name': spec['name'], 'description': spec['description'], 'inputSchema': spec['parameters'],
                                  'annotations': {'readOnlyHint': spec['read_only'], 'destructiveHint': False, 'openWorldHint': False}} for spec in self.service.specs()]}
         elif method == 'tools/call':
             result = self._call(params)
+        elif method == 'prompts/list' and self.personas:
+            result = {'prompts': [{'name': persona['name'], 'title': persona['title'], 'description': f'Talk with a {persona["title"]} that uses PoI memory'} for persona in self.personas.all()]}
+        elif method == 'prompts/get' and self.personas:
+            try:
+                persona = self.personas.get(params.get('name'))
+            except ValueError as error:
+                raise RpcError(INVALID_PARAMS, str(error)) from None
+            text = f'For the rest of this conversation, take this role.\n\n{persona["instructions"]}\n\n{RULES}'
+            result = {'description': persona['title'], 'messages': [{'role': 'user', 'content': {'type': 'text', 'text': text}}]}
         elif method == 'ping' and not modern:
             result = {}
         else:
             raise RpcError(NO_METHOD, f'unknown method: {method}')
         if modern:
             result.update(resultType='complete', _meta={META + 'serverInfo': self.info})
-            if method != 'tools/call':
+            if method in ('server/discover', 'tools/list', 'prompts/list'):
                 result.update(ttlMs=3600000, cacheScope='private')
         return result
 
@@ -99,7 +111,7 @@ class McpServer:
             return {'content': [{'type': 'text', 'text': to_json(self.service.call(params.get('name'), params.get('arguments', {})))}], 'isError': False}
         except KeyError:
             raise RpcError(INVALID_PARAMS, f'unknown tool: {params.get("name")}') from None
-        except (ValueError, sqlite3.Error) as error:  # the model can read this and correct its call
+        except (ValueError, OSError, OllamaError, sqlite3.Error) as error:  # the model can read this and correct its call
             return {'content': [{'type': 'text', 'text': str(error)}], 'isError': True}
 
     def serve(self, source=None, sink=None):
