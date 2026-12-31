@@ -19,7 +19,7 @@ Build a portable intelligence-support layer that can **observe, remember, retrie
 | Memory search | Full-text ranking, plus optional search by meaning with a local Ollama model | Compares every memory in a namespace per search |
 | Observer | Lists contradictions, regressions, unanswered questions and pending proposals for a person | Fixed rules; does not judge truth |
 | Vision, speech and personas | Live camera, microphone, voice commands and conversation in a chosen role, using local Ollama models ([guide](VISION_AND_SPEECH.md)) | Models mishear and misread; results stay unverified |
-| Knowledge library | Sourced entries by topic, each labelled demonstrated, simulated or proposed; starts with quantum materials and networks ([guide](KNOWLEDGE_LIBRARY.md)) | Read from abstracts; unverified until signed |
+| Knowledge library | Sourced entries by topic, each labelled demonstrated, simulated or proposed; includes quantum materials and networks, and security research ([guide](KNOWLEDGE_LIBRARY.md)) | Read from abstracts; unverified until signed |
 | Research discovery | Google Grounding and Crossref adapters | Discovered sources are not automatically verified |
 | Cognitive workspace | Bounded cooperating message handlers | Not a conscious mind or autonomous executor |
 | Cognitive journal | Durable events, deduplication and replay cursors | Local-only event bus |

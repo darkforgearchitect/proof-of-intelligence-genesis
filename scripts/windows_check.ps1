@@ -78,9 +78,11 @@ try {
         $null = Memory --agent one send two 'hello'
         Assert ((Memory --agent two inbox).messages[0].text -eq 'hello') 'the message did not arrive'
     }
-    Step 'Load the quantum library' {
+    Step 'Load the knowledge libraries' {
         $null = Memory --namespace quantum learn quantum
         $hit = (Memory --namespace quantum search 'neglecton').results[0]
+        $null = Memory --namespace security learn security
+        Assert ((Memory --namespace security search 'Nomad bridge').results[0].text -match 'zero') 'the security entry was not found'
         Assert ($hit.text -match 'PROPOSED|No experiment') 'the library entry was not found'
     }
     Step 'Observer reports a changed value' {

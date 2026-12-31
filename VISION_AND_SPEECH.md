@@ -51,6 +51,7 @@ Nothing said or typed here can sign, approve or delete. That stays on the [comma
 | Engineer | A senior engineer: root cause, complete code, how to test |
 | Software Development Team | An architect, engineer, reviewer and tester, ending in one decision |
 | Quantum Researcher | A careful researcher that separates demonstrated from proposed; use with the [quantum library](KNOWLEDGE_LIBRARY.md) |
+| Security Researcher | Explains root cause, detection and fix, and asks for permission before live testing; use with the [security library](KNOWLEDGE_LIBRARY.md) |
 | Orchestrator | A planner that splits a goal into steps for other agents |
 
 Create your own on the page, or on the command line. Saving under an existing name replaces it for you; removing yours brings the original back.

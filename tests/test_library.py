@@ -38,7 +38,7 @@ class LibraryTests(unittest.TestCase):
             for area in library.load(name)['areas']:
                 self.assertTrue(area.get('papers') or area.get('gaps'))
                 for paper in area['papers']:
-                    self.assertIn(paper['evidence'], (*library.EVIDENCE, 'company statement'))
+                    self.assertIn(paper['evidence'], (*library.EVIDENCE, 'company statement', 'incident report', 'guidance'))
                     self.assertRegex(paper['source'], r'^(10\.\d{4,}/\S+|https://\S+)$')
                     self.assertNotIn(paper['source'], seen)
                     seen.add(paper['source'])
