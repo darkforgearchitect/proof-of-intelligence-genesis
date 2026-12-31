@@ -13,23 +13,36 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 from . import voice_commands
-from .conversation import converse
+from .conversation import converse, trim
+from .developer import develop
 from .local_http import LocalHandler, LocalServer, load_assets
+from .lounge import USER, Lounge, summary
 from .memory_service import MemoryService
-from .ollama import DEFAULT_URL, Ollama, OllamaError
+from .ollama import CONTEXT, DEFAULT_URL, OllamaError
 from .perception import Perception
 from .personas import Personas
 from .semantic_index import OllamaEmbedder
+from .tuner import Steward, tuned
 
 WEB = Path(__file__).resolve().parent/'live'
 # Clips are at most 30 s; 16-bit stereo at 96 kHz fits.
-LIMITS = {'/api/v1/image': 5 * 1024 * 1024, '/api/v1/audio': 12 * 1024 * 1024, '/api/v1/command': 128 * 1024, '/api/v1/persona': 32 * 1024, '/api/v1/note': 64 * 1024}
+LIMITS = {'/api/v1/image': 5 * 1024 * 1024, '/api/v1/audio': 12 * 1024 * 1024, '/api/v1/command': 128 * 1024, '/api/v1/persona': 32 * 1024, '/api/v1/note': 64 * 1024,
+          '/api/v1/ask': 64 * 1024, '/api/v1/answer': 1024, '/api/v1/swarm': 4096, '/api/v1/lesson': 32 * 1024}
 
 
 class LiveServer(LocalServer):
     def __init__(self, open_service, open_personas, perception, chat, info, port=8774, token=None):
         self.open_service, self.open_personas, self.perception, self.chat, self.info = open_service, open_personas, perception, chat, info
+        self.steward = None
         super().__init__(Handler, load_assets(WEB), port, token)
+
+    def look_after(self):
+        """Fit the model's settings to the memory that is free now. Return a warning for the page, or ''."""
+        if self.steward is None:
+            return ''
+        warning = self.steward.look() or ('Answers are much slower than when this model was tuned. Close heavy programs, or run "tune" again.' if self.steward.slow() else '')
+        self.perception.ollama.context = self.chat.context
+        return warning
 
 
 class Handler(LocalHandler):
@@ -42,8 +55,13 @@ class Handler(LocalHandler):
         path = urlsplit(self.path).path
         if path == '/api/v1/info':
             if self.authorized():
-                with self.server.open_personas() as personas:
-                    self.reply_json(200, {**self.server.info, 'personas': personas.all()})
+                with self.server.open_service() as service:
+                    self.reply_json(200, {**self.server.info, 'personas': service.personas.all(), 'languages': [language['title'] for language in service.languages.all()]})
+            return
+        if path == '/api/v1/lounge':
+            if self.authorized():
+                with self.server.open_service() as service:
+                    self.reply_json(200, service.lounge(60, everything=True))
             return
         self.reply_asset(path)
 
@@ -63,7 +81,8 @@ class Handler(LocalHandler):
         if len(body) != int(length):
             return
         try:
-            self.reply_json(200, getattr(self, 'on_' + path.rpartition('/')[2])(body))
+            warning = self.server.look_after()
+            self.reply_json(200, {**getattr(self, 'on_' + path.rpartition('/')[2])(body), **({'warning': warning} if warning else {})})
         except OllamaError as error:
             self.reply_json(502, {'error': str(error)})
         except (ValueError, KeyError, TypeError) as error:
@@ -94,8 +113,42 @@ class Handler(LocalHandler):
             if model is None:
                 return {**command, 'say': 'That is not a command. To have a conversation, start PoI Live with --chat-model.'}
             persona = personas.get(request.get('persona', 'assistant'))
+            if persona['name'] == 'developer':
+                language = service.languages.mentioned(request['text'])
+                done = develop(service, service.languages, self.server.chat, model, request['text'], language and language['name'], transcript=trim(request.get('history', []), self.server.chat.context // 2), instructions=persona['instructions'])
+                return {**command, 'say': done['reply'], 'persona': persona['title'], 'used': [], 'memory': done['used'], **({'checked': summary(done['report'])} if done['report'] else {})}
             answer = converse(service, self.server.chat, model, persona, request.get('history', []), request['text'], request.get('spoken') is True)
             return {**command, 'say': answer['reply'], 'persona': persona['title'], 'used': answer['used'], 'memory': answer['memory']}
+
+    def _lounge(self, service):
+        if self.server.info['chat'] is None:
+            raise ValueError('to talk with agents, start PoI Live with --chat-model')
+        return Lounge(service, self.server.chat, self.server.info['chat'])
+
+    def on_ask(self, body):
+        """Post a message to agents and swarms. The page then asks each speaker in turn, so answers appear one by one."""
+        request = json.loads(body)
+        with self.server.open_service() as service:
+            return self._lounge(service).ask(request['text'], request['to'], request.get('thread'))
+
+    def on_answer(self, body):
+        request = json.loads(body)
+        with self.server.open_service() as service:
+            return self._lounge(service).answer(request['message_id'], request['speaker'])
+
+    def on_swarm(self, body):
+        request = json.loads(body)
+        with self.server.open_service() as service:
+            if service.read_only:
+                raise ValueError('this page is read-only')
+            return service.save_swarm(request['name'], request['members'])
+
+    def on_lesson(self, body):
+        request = json.loads(body)
+        with self.server.open_service() as service:
+            if service.read_only:
+                raise ValueError('this page is read-only')
+            return service.speaking_as(USER).lesson_share(request['title'], request['lesson'], request.get('language') or None)
 
     def on_persona(self, body):
         if self.server.info['read_only']:
@@ -126,13 +179,16 @@ def main(argv=None):
     parser.add_argument('--vision-model', help='Ollama model for the camera, e.g. gemma4:e2b')
     parser.add_argument('--speech-model', help='Ollama model for the microphone, e.g. gemma4:e2b')
     parser.add_argument('--embed-model', help='Ollama model for search by meaning')
+    parser.add_argument('--context', type=int, help=f'tokens a model can see at once (default: tuned, else {CONTEXT})')
     parser.add_argument('--ollama-url', default=DEFAULT_URL)
     parser.add_argument('--read-only', action='store_true', help='allow nothing to be saved')
     parser.add_argument('--port', type=int, default=8774)
     parser.add_argument('--open', action='store_true', help='open the page in your browser')
     args = parser.parse_args(argv)
     try:
-        perception = Perception(args.vision_model, args.speech_model, args.ollama_url)
+        chat, _ = tuned(args.state, args.chat_model, args.context, args.ollama_url, speech=bool(args.speech_model))
+        perception = Perception(args.vision_model, args.speech_model, args.ollama_url, context=chat.context)
+        perception.ollama.options = chat.options
         embedder = OllamaEmbedder(args.embed_model, args.ollama_url) if args.embed_model else None
 
         def open_service():  # one per request, because SQLite connections belong to one thread
@@ -143,7 +199,9 @@ def main(argv=None):
             opened.close()
         info = {'chat': args.chat_model, 'vision': args.vision_model, 'speech': args.speech_model, 'namespace': args.namespace, 'agent': args.agent,
                 'read_only': args.read_only, 'wake_word': voice_commands.WAKE, 'help': voice_commands.HELP}
-        server = LiveServer(open_service, open_personas, perception, Ollama(args.ollama_url, timeout=600), info, args.port)
+        server = LiveServer(open_service, open_personas, perception, chat, info, args.port)
+        if args.chat_model:
+            server.steward = Steward(args.state, chat, args.chat_model, fixed=bool(args.context or args.speech_model), say=lambda text: print(text, flush=True))
     except (OSError, OverflowError, ValueError, sqlite3.Error) as error:
         print(f'Cannot start: {error}', file=sys.stderr)
         return 1

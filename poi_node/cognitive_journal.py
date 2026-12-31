@@ -28,6 +28,9 @@ CREATE TRIGGER IF NOT EXISTS events_immutable_update BEFORE UPDATE ON events BEG
 CREATE TRIGGER IF NOT EXISTS events_immutable_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'event history immutable'); END;
 '''
 
+def _event(row):
+    return {**json.loads(row['payload']),**{key:row[key] for key in row.keys() if key!='payload'}}
+
 class CognitiveJournal:
     def __init__(self,path):
         self.db=sqlite3.connect(str(path),isolation_level=None,timeout=15)
@@ -62,11 +65,20 @@ class CognitiveJournal:
     def position(self,consumer,namespace):
         row=self.db.execute('SELECT last_id FROM cursors WHERE consumer=? AND namespace=?',(consumer,namespace)).fetchone()
         return row['last_id'] if row else 0
-    def messages(self,namespace,recipient,after,limit,newest=False):
-        """Messages from others to recipient or to all, oldest first; newest picks the latest ones."""
-        rows=self.db.execute("""SELECT id,source,created_at,json_extract(payload,'$.to') AS "to",json_extract(payload,'$.text') AS text,json_extract(payload,'$.reply_to') AS reply_to
-            FROM events WHERE namespace=? AND topic='message' AND id>? AND source!=? AND json_extract(payload,'$.to') IN (?,'all') ORDER BY id """+('DESC' if newest else 'ASC')+' LIMIT ?',(namespace,after,recipient,recipient,limit)).fetchall()
-        return [dict(row) for row in (reversed(rows) if newest else rows)]
+    def messages(self,namespace,recipient,after,limit,newest=False,groups=()):
+        """Messages from others to recipient, to one of its groups or to all, oldest first; newest picks the latest ones."""
+        rows=self.db.execute("""SELECT id,source,created_at,payload FROM events WHERE namespace=? AND topic='message' AND id>? AND source!=?
+            AND EXISTS(SELECT 1 FROM json_each(payload,'$.to') WHERE value IN ('all',?) OR value IN (SELECT value FROM json_each(?)))
+            ORDER BY id """+('DESC' if newest else 'ASC')+' LIMIT ?',(namespace,after,recipient,recipient,json.dumps(list(groups)),limit)).fetchall()
+        return [_event(row) for row in (reversed(rows) if newest else rows)]
+    def by_topic(self,namespace,topics,after=0,limit=100,newest=True,thread=None):
+        """Events of these topics, oldest first. thread keeps one conversation: its first message and all that follow in it."""
+        rows=self.db.execute("""SELECT id,source,topic,created_at,payload FROM events WHERE namespace=? AND id>? AND topic IN (SELECT value FROM json_each(?))
+            AND (? IS NULL OR id=? OR json_extract(payload,'$.thread')=?) ORDER BY id """+('DESC' if newest else 'ASC')+' LIMIT ?',(namespace,after,json.dumps(list(topics)),thread,thread,thread,limit)).fetchall()
+        return [_event(row) for row in (reversed(rows) if newest else rows)]
+    def event(self,namespace,event_id=None,key=None):
+        row=self.db.execute('SELECT id,source,topic,created_at,payload FROM events WHERE namespace=? AND (id=? OR event_key=?)',(namespace,event_id,key)).fetchone()
+        return _event(row) if row else None
     def acknowledge(self,consumer,namespace,event_id):
         self.db.execute('BEGIN IMMEDIATE')
         try:

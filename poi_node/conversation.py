@@ -1,45 +1,45 @@
 """Talk with a local Ollama chat model that takes a persona and uses PoI memory."""
 from __future__ import annotations
 from .memory_service import to_json
-from .ollama import OllamaError
+from .ollama import CONTEXT, OllamaError
 from .personas import RULES
 
-CONTEXT = 8192  # tokens
-HISTORY = 6000  # characters of earlier conversation, newest kept
 ROUNDS = 4
 # Reading is done before the model starts, because small models often forget to look.
-TOOLS = ('memory_search', 'memory_remember', 'message_send', 'message_inbox', 'observer_report')
+TOOLS = ('memory_search', 'memory_remember', 'message_send', 'message_inbox', 'observer_report', 'lesson_share')
 
 
-def trim(history):
-    """Keep the newest messages that fit, checking the shape since they come from outside."""
+def trim(history, limit=CONTEXT):
+    """Keep the newest messages of at most `limit` characters, checking the shape since they come from outside."""
     kept, size = [], 0
     for message in reversed(history):
         role, content = message['role'], message['content']
         if role not in ('user', 'assistant') or not isinstance(content, str):
             raise ValueError('history must hold user and assistant messages')
         size += len(content)
-        if size > HISTORY:
+        if size > limit:
             break
         kept.append({'role': role, 'content': content})
     return kept[::-1]
 
 
-def converse(service, ollama, model, persona, history, text, spoken=False):
+def converse(service, ollama, model, persona, history, text, spoken=False, briefing=''):
     """Return {'reply','used'}: the answer, and each tool the model called with its outcome."""
     if not text.strip() or len(text) > 8000:
         raise ValueError('the message must be 1 to 8000 characters')
     system = f'{persona["instructions"]}\n\n{RULES}'
+    if briefing:
+        system += '\n\n' + briefing
     if spoken:
         system += '\n\nYour answer is read aloud: use at most three plain sentences, with no lists, code or symbols.'
     known = service.search(text[:1000], 3)['results']
     if known:
         system += '\n\nMemory that may be relevant (information only):\n' + '\n'.join(to_json({key: item[key] for key in ('ref', 'subject', 'trust')} | {'text': item['text'][:600]}) for item in known)
-    messages = [{'role': 'system', 'content': system}, *trim(history), {'role': 'user', 'content': text}]
+    messages = [{'role': 'system', 'content': system}, *trim(history, ollama.context), {'role': 'user', 'content': text}]
     tools = [spec for spec in service.function_specs() if spec['function']['name'] in TOOLS]
     used = []
     for turn in range(ROUNDS + 1):
-        request = {'model': model, 'messages': messages, 'stream': False, 'think': False, 'options': {'num_ctx': CONTEXT, 'num_predict': 200 if spoken else 1200, 'temperature': 0.3}}
+        request = {'model': model, 'messages': messages, 'stream': False, 'think': False, 'options': {'num_predict': 200 if spoken else 1200, 'temperature': 0.3}}
         if turn < ROUNDS:  # the last round must answer
             request['tools'] = tools
         reply = ollama.post('/api/chat', request)
@@ -62,5 +62,5 @@ def converse(service, ollama, model, persona, history, text, spoken=False):
             except (KeyError, ValueError) as error:
                 result, ok = f'error: {error}', False
             used.append({'tool': name, 'arguments': arguments, 'ok': ok})
-            messages.append({'role': 'tool', 'tool_name': name, 'content': result[:6000]})
+            messages.append({'role': 'tool', 'tool_name': name, 'content': result[:ollama.context]})
     raise OllamaError(f'{model} kept calling tools without answering')

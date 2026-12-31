@@ -4,6 +4,7 @@ Tools can add notes and messages but can never sign, review, change or delete an
 `unverified` until a person reviews them, and only signed requests reach the long-term ledger.
 """
 from __future__ import annotations
+import copy
 import hashlib
 import json
 import re
@@ -13,10 +14,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from .cognitive_journal import CognitiveJournal
 from .dual_memory import DualMemory
+from .languages import Languages, checker
 from .observer import PROPOSAL_SESSION, Observer
 from .ollama import OllamaError
 from .persistent_memory import MemoryStore
+from .personas import Personas
 from .semantic_index import SemanticIndex
+from .verifier import verify
 
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
 TEXT_LIMIT = 2000
@@ -46,12 +50,20 @@ TOOLS = {
     'memory_propose': ('propose', True, 'Suggest a saved note for signed long-term memory. A person must still check and sign it within 7 days.',
                        {'note_id': _whole('Number from a "note:" reference', 1, 2**53)}, ['note_id']),
     'message_send': ('send', True, 'Leave a message for another AI agent that uses this memory.',
-                     {'to': _text('Agent name, or "all"', 64), 'text': _text('Message', 4000), 'reply_to': _whole('Message being answered', 1, 2**53)}, ['to', 'text']),
+                     {'to': _text('Agent name, "#name" for a swarm, or "all"', 65), 'text': _text('Message', 4000), 'reply_to': _whole('Message being answered', 1, 2**53)}, ['to', 'text']),
     'message_inbox': ('inbox', True, 'Read new messages from other agents and mark them read.', {'include_read': {'type': 'boolean', 'description': 'Show the latest messages again'}}, []),
     'memory_add_image': ('add_image', True, 'Describe a picture from the media folder and save the description as an unverified note.',
                          {'file': _text('File name inside the media folder', 300)}, ['file']),
     'memory_add_audio': ('add_audio', True, 'Transcribe a WAV recording from the media folder and save the transcript as unverified notes.',
                          {'file': _text('File name inside the media folder', 300)}, ['file']),
+    'lounge_read': ('lounge', False, 'See the Agent Lounge: who can be asked, the swarms, and recent group messages and shared lessons.',
+                    {'limit': _whole('Most messages and lessons to return (default 20)', 1, 100)}, []),
+    'lesson_share': ('lesson_share', True, 'Share something learned, so that every agent finds it later. It stays unverified until a person reviews it.',
+                     {'title': _text('The problem in a few words', 120), 'lesson': _text('What happened, why, and what works instead', 4000), 'language': _text('Programming language, if it is about one', 60)}, ['title', 'lesson']),
+    'language_guide': ('language_guide', False, 'List the programming languages PoI knows, or get rules, a tested example and lessons for one before writing code in it.',
+                       {'language': _text('Name, such as rust. Leave out for the list', 60)}, []),
+    'code_check': ('code_check', False, 'Compile code with the real tool, find names that do not exist, and list security leads. It is never run.',
+                   {'language': _text('Name, such as rust', 60), 'code': _text('One complete source file', 100000)}, ['language', 'code']),
     'observer_report': ('report', False, 'List contradictions, gaps, regressions and proposals that need a person.', {}, []),
 }
 
@@ -100,7 +112,7 @@ def _clip(item):
 class MemoryService:
     """Opened once per tool. `namespace` limits what it can see; `agent` signs its notes and messages."""
 
-    def __init__(self, state, namespace='default', agent='assistant', embedder=None, read_only=False, perception=None, media=None):
+    def __init__(self, state, namespace='default', agent='assistant', embedder=None, read_only=False, perception=None, media=None, code_check=False):
         for label, value in (('namespace', namespace), ('agent', agent)):
             if not NAME.fullmatch(value) or value == 'all':
                 raise ValueError(f'{label} must be 1 to 64 letters, digits, dots, dashes or underscores, and not "all"')
@@ -111,12 +123,14 @@ class MemoryService:
         self.media = Path(media).resolve() if media else None
         # Tools can only name files inside the media folder, so without one they get no file access.
         self._hidden = {name for name, model in (('memory_add_image', perception and perception.vision_model), ('memory_add_audio', perception and perception.speech_model))
-                        if not (model and self.media)}
+                        if not (model and self.media)} | ({'code_check'} if not code_check else set())
         with ExitStack() as stack:
             self.notes = stack.enter_context(MemoryStore(root/'knowledge.db'))
             self.memory = stack.enter_context(DualMemory(root/'working.db', root/'forged.db'))
             self.journal = stack.enter_context(CognitiveJournal(root/'events.db'))
             self.observer = stack.enter_context(Observer(root))
+            self.languages = stack.enter_context(Languages(root))
+            self.personas = stack.enter_context(Personas(root))
             self.semantic = stack.enter_context(closing(SemanticIndex(root/'vectors.db', embedder))) if embedder else None
             self._stack = stack.pop_all()
 
@@ -147,7 +161,7 @@ class MemoryService:
         _check(name, properties, required, arguments)
         return getattr(self, method)(**arguments)
 
-    def search(self, question, limit=5):
+    def search(self, question, limit=5, record_gap=True):
         """Merge word and meaning rankings by reciprocal rank, since their scores are not comparable."""
         claims = [_claim(row) for row in self.memory.search_long(question, self.namespace, 50)]
         notes = [_note(row) for row in self.notes.search(self.namespace, question, 50, supported_only=False) if row['status'] != 'retracted']
@@ -172,7 +186,7 @@ class MemoryService:
                     result['not_yet_indexed'] = waiting
             except OllamaError as error:
                 result['meaning_search'] = f'unavailable, so only words were matched. {error}'
-        if not claims and not notes:
+        if record_gap and not claims and not notes:
             self.observer.record_gap(self.namespace, question)
         best = sorted(items, key=lambda ref: -scores[ref])[:limit]
         return {'results': [_clip(items[ref]) for ref in best], **result}
@@ -273,16 +287,77 @@ class MemoryService:
         return {'working_id': working, 'state': 'waiting for signatures', 'next': f'A person runs: governance_cli request --working-id {working} --evidence SHA256 --out request.json'}
 
     def send(self, to, text, reply_to=None):
-        if not NAME.fullmatch(to):
-            raise ValueError('to must be an agent name or "all"')
-        message = self.journal.publish(f'message-{uuid.uuid4()}', self.namespace, self.agent, 'message', {'to': to, 'text': text, 'reply_to': reply_to})
+        if to.startswith('#'):
+            if to[1:] not in self.swarms():
+                raise ValueError(f'no swarm {to}; swarms: {", ".join("#" + name for name in self.swarms()) or "none"}')
+        elif not NAME.fullmatch(to):
+            raise ValueError('to must be an agent name, "#name" for a swarm, or "all"')
+        message = self.journal.publish(f'message-{uuid.uuid4()}', self.namespace, self.agent, 'message', {'to': to, 'text': text, 'reply_to': reply_to, **self._thread(reply_to)})
         return {'message_id': message, 'to': to}
+
+    def _thread(self, reply_to):
+        """The conversation that an answer belongs to: the first message of it."""
+        before = self.journal.event(self.namespace, reply_to) if reply_to else None
+        return {'thread': before.get('thread') or before['id']} if before and before['topic'] == 'message' else {}
+
+    def speaking_as(self, agent):
+        """The same memory under another agent name, sharing this one's connections."""
+        other = copy.copy(self)
+        other.agent = agent
+        return other
+
+    def swarms(self):
+        """Named groups of agents: {name: members}. The latest definition counts."""
+        found = {}
+        for event in self.journal.by_topic(self.namespace, ['swarm'], limit=1000):
+            found[event['name']] = event['members']
+        return {name: members for name, members in sorted(found.items()) if members}
+
+    def save_swarm(self, name, members):
+        """Define a swarm, or end it with no members. Only a person's command reaches this, never a tool."""
+        members = list(dict.fromkeys(members))
+        if not NAME.fullmatch(name) or name == 'all' or len(members) > 8 or not all(NAME.fullmatch(member) and member != 'all' for member in members):
+            raise ValueError('a swarm needs a name of letters, digits, dots, dashes or underscores, and 1 to 8 agent names')
+        self.journal.publish(f'swarm-{uuid.uuid4()}', self.namespace, self.agent, 'swarm', {'name': name, 'members': members})
+        return {'swarm': '#' + name, 'members': members}
+
+    def lounge(self, limit=20, everything=False):
+        """Recent group messages and lessons. Private messages between two others are left out, unless `everything`."""
+        mine = {self.agent, 'all'}
+        items = []
+        for event in self.journal.by_topic(self.namespace, ['message', 'lesson'], limit=500):
+            if event['topic'] == 'lesson':
+                note = self.notes.note(self.namespace, event['note_id'])
+                items.append(_clip({'lesson': f'note:{event["note_id"]}', 'from': event['source'], 'title': event['title'], 'text': note['content'], 'trust': _note(note)['trust'], 'at': _iso(event['created_at'])}))
+                continue
+            to = [event['to']] if isinstance(event['to'], str) else event['to']
+            if everything or event['source'] == self.agent or mine & set(to) or any(name.startswith('#') for name in to):
+                items.append(_clip({'message_id': event['id'], 'from': event['source'], 'to': to, 'text': event['text'], 'reply_to': event['reply_to'], 'thread': event.get('thread') or event['id'], 'at': _iso(event['created_at'])}))
+        return {'agents': {persona['name']: persona['title'] for persona in self.personas.all()}, 'swarms': {'#' + name: members for name, members in self.swarms().items()}, 'recent': items[-limit:]}
+
+    def lesson_share(self, title, lesson, language=None):
+        known = self.languages.find(language) if language else None
+        area = known['title'] if known else language or 'general'
+        saved = self.remember(f'Lesson, {area}: {" ".join(title.split())}'[:200], lesson)
+        if not saved.get('already_known'):
+            self.journal.publish(f'lesson-{uuid.uuid4()}', self.namespace, self.agent, 'lesson', {'note_id': int(saved['ref'].removeprefix('note:')), 'title': title, 'language': area})
+        return saved
+
+    def language_guide(self, language=None):
+        if language is None:
+            return {'languages': [{'name': item['name'], 'title': item['title'], 'use': item['use'], 'checked_with': (checker(item) or {}).get('tool')} for item in self.languages.all()]}
+        found = self.languages.get(language)
+        lessons = [item for item in self.search(f'Lesson {found["title"]}', 20, record_gap=False)['results'] if item['subject'].startswith(f'Lesson, {found["title"]}: ')][:5]
+        return {**{key: found[key] for key in ('name', 'title', 'use', 'guide', 'example', 'docs')}, 'checked_with': (checker(found) or {}).get('tool'), 'lessons': lessons}
+
+    def code_check(self, language, code):
+        return verify(self.languages, language, code)
 
     def inbox(self, include_read=False):
         """Messages to this agent or to all, oldest first, at most 20 at a time."""
         consumer = 'inbox:' + self.agent
         after = 0 if include_read else self.journal.position(consumer, self.namespace)
-        rows = self.journal.messages(self.namespace, self.agent, after, 21, newest=include_read)
+        rows = self.journal.messages(self.namespace, self.agent, after, 21, newest=include_read, groups=['#' + name for name, members in self.swarms().items() if self.agent in members])
         shown = rows[-20:] if include_read else rows[:20]
         messages = [{'message_id': row['id'], 'from': row['source'], 'to': row['to'], 'text': row['text'], 'reply_to': row['reply_to'], 'sent_at': _iso(row['created_at'])} for row in shown]
         if messages and not include_read:

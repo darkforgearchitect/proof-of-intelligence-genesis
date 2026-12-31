@@ -85,6 +85,34 @@ try {
         Assert ((Memory --namespace security search 'Nomad bridge').results[0].text -match 'zero') 'the security entry was not found'
         Assert ($hit.text -match 'PROPOSED|No experiment') 'the library entry was not found'
     }
+    Step 'Check code in one intent, and refuse invented names' {
+        $code = "import sys`ntext, word = sys.argv[1:]`nprint(text.lower().split().count(word.lower()))"
+        Set-Content -Path "$dir/good.py" -Value $code
+        Set-Content -Path "$dir/bad.py" -Value "import json`njson.parse('1')"
+        $report = Invoke-Module 0 'dev' @('verify', "$dir/good.py", '--intent', 'examples/word_count.intent.toml', '--run-tests', '--no-scanners')
+        Assert ($report.verdict -eq 'passed' -and $report.tests.passed -eq 3) 'the correct program was not accepted'
+        $report = Invoke-Module 1 'dev' @('verify', "$dir/bad.py")
+        Assert ($report.verdict -eq 'failed') 'the invented name was not found'
+    }
+    Step 'Share a lesson with another computer' {
+        $null = Invoke-Module 0 'dev' @('lesson', 'close files', 'Use a with block.', '--language', 'python')
+        $desk = Invoke-Module 0 'share' @('keygen', '--key', "$dir/desk.key")
+        $lab = Invoke-Module 0 'share' @('keygen', '--key', "$dir/lab.key")
+        $null = Invoke-Module 0 'share' @('add', 'lab', $lab.card)
+        $null = Invoke-Module 0 'share' @('send', 'lab', '--key', "$dir/desk.key", '--folder', "$dir/drive", '--lessons')
+        $here, $state = $state, "$dir/lab"
+        $null = Invoke-Module 0 'share' @('add', 'desk', $desk.card)
+        $got = Invoke-Module 0 'share' @('receive', "$dir/drive", '--key', "$dir/lab.key")
+        $state = $here
+        Assert ($got.saved[0].trust -eq 'unverified' -and @($got.saved[0].new).Count -eq 1) 'the lesson did not arrive'
+    }
+    Step 'Check the health and hardware of this computer (no model)' {
+        $report = & $Python -m poi_node.dev --state $state health | Out-String | ConvertFrom-Json
+        Assert (@($report.checks | Where-Object { $_.check -eq 'databases' -and $_.state -eq 'ok' }).Count -eq 1) 'the databases were not healthy'
+        $found = & $Python -c "import json; from poi_node.hardware import detect; print(json.dumps(detect()))" | ConvertFrom-Json
+        Assert ($found.threads -ge 1 -and $found.memory_gb -gt $found.free_memory_gb -and $found.processor) 'the hardware was not recognised'
+        Write-Host "      $($found.processor), $($found.cores) cores, $($found.threads) threads, $($found.memory_gb) GB, graphics: $($found.graphics -join ', ')"
+    }
     Step 'Observer reports a changed value' {
         $null = Memory --namespace genesis remember topic 'measured value is 43'
         Assert (@((Memory observe).findings | Where-Object { $_.kind -eq 'differs' }).Count -eq 1) 'the difference was not reported'
@@ -92,7 +120,7 @@ try {
     Step 'Serve memory to an AI tool over MCP' {
         $request = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}', '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
         $replies = @($request | & $Python -m poi_node.memory_cli --state $state serve | ForEach-Object { $_ | ConvertFrom-Json })
-        Assert ($replies.Count -eq 2 -and $replies[1].result.tools.Count -eq 7) 'the MCP server did not list its 7 tools'
+        Assert ($replies.Count -eq 2 -and $replies[1].result.tools.Count -eq 10) 'the MCP server did not list its 10 tools'
     }
     Step 'Back up, verify and restore' {
         $null = Poi backup-keygen --key "$dir/backup.key"

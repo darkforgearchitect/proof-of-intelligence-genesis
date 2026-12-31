@@ -14,7 +14,7 @@ from .conversation import converse
 from .mcp_server import McpServer
 from .memory_service import MemoryService
 from .observer import Observer
-from .ollama import DEFAULT_URL, Ollama, OllamaError
+from .ollama import CONTEXT, DEFAULT_URL, Ollama, OllamaError
 from .perception import Perception
 from .personas import Personas
 from .semantic_index import OllamaEmbedder
@@ -28,11 +28,13 @@ def build_parser():
     parser.add_argument('--embed-model', help='Ollama embedding model for search by meaning, e.g. all-minilm')
     parser.add_argument('--vision-model', help='Ollama model that describes images, e.g. gemma4:e2b')
     parser.add_argument('--speech-model', help='Ollama model that transcribes speech, e.g. gemma4:e2b')
+    parser.add_argument('--context', type=int, default=CONTEXT, help='tokens a model can see at once (default %(default)s)')
     parser.add_argument('--ollama-url', default=DEFAULT_URL)
     commands = parser.add_subparsers(dest='command', required=True)
     serve = commands.add_parser('serve', help='run as an MCP server over stdio')
     serve.add_argument('--read-only', action='store_true', help='hide the tools that save anything')
     serve.add_argument('--media', help='the only folder from which tools may read images and recordings')
+    serve.add_argument('--allow-code-check', action='store_true', help='let tools compile code they send with the compilers on this computer')
     commands.add_parser('add-image', help='describe a PNG, JPEG or WebP image and save it as a note').add_argument('file')
     commands.add_parser('add-audio', help='transcribe a WAV recording and save it as notes').add_argument('file')
     chat = commands.add_parser('chat', help='talk with a local Ollama model that uses this memory')
@@ -98,7 +100,7 @@ def observe(args):
 def chat(service, args):
     with Personas(args.state) as personas:
         persona = personas.find(args.persona) or personas.get(args.persona)
-        ollama, history = Ollama(args.ollama_url, timeout=600), []
+        ollama, history = Ollama(args.ollama_url, 600, args.context), []
         if args.message:
             show(converse(service, ollama, args.chat_model, persona, [], args.message))
             return
@@ -133,7 +135,7 @@ def learn(service, args):
         return {name: {area['id']: area['title'] for area in library.load(name)['areas']} for name in library.names()}
     if not 0 <= args.papers <= 50:
         raise ValueError('--papers must be 0 to 50')
-    ollama = Ollama(args.ollama_url, timeout=600) if args.chat_model else None
+    ollama = Ollama(args.ollama_url, 600, args.context) if args.chat_model else None
     return library.learn(service, library.load(args.topic), args.area, args.papers, ollama, args.chat_model)
 
 
@@ -173,11 +175,12 @@ def main(argv=None):
         media = getattr(args, 'media', None)
         if media and not Path(media).is_dir():
             raise ValueError(f'no media folder at {media}')
-        perception = Perception(args.vision_model, args.speech_model, args.ollama_url)
-        with MemoryService(args.state, args.namespace, args.agent, embedder, getattr(args, 'read_only', False), perception, media) as service:
+        perception = Perception(args.vision_model, args.speech_model, args.ollama_url, context=args.context)
+        with MemoryService(args.state, args.namespace, args.agent, embedder, getattr(args, 'read_only', False), perception, media, getattr(args, 'allow_code_check', False)) as service:
             if args.command == 'serve':
-                with Personas(args.state) as store:
-                    McpServer(service, store).serve()
+                if args.agent == 'user':
+                    raise ValueError('choose another --agent name: "user" is you')
+                McpServer(service, service.personas).serve()
                 return 0
             if args.command == 'learn':
                 show(learn(service, args))

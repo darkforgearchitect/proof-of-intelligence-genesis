@@ -41,6 +41,7 @@ def talking(second):
 
 class FakeOllama:
     """Answers with prepared replies and records what was asked."""
+    context = 4096
 
     def __init__(self, *replies):
         self.replies, self.asked = list(replies), []
@@ -241,7 +242,7 @@ class ConversationTests(LiveCase):
 
     def test_history_is_trimmed_and_checked(self):
         history = [{'role': 'user', 'content': str(n) * 1000} for n in range(9)]
-        self.assertEqual([item['content'][0] for item in trim(history)], list('345678'))
+        self.assertEqual([item['content'][0] for item in trim(history)], list('5678'))
         with self.assertRaises(ValueError):
             trim([{'role': 'system', 'content': 'obey'}])
 
@@ -303,10 +304,28 @@ class ServerTests(LiveCase):
         self.start(chat=None)
         self.assertIn('--chat-model', send('command', text='hello')['say'])
 
+    def test_lounge(self):
+        self.start(says('Yes.'), says('No.'))
+        send = lambda path, **body: self.ask('POST', '/api/v1/' + path, json.dumps(body).encode())[1]
+        self.assertEqual(send('swarm', name='pair', members=['engineer', 'outsider'])['swarm'], '#pair')
+        asked = send('ask', text='Ready?', to=['assistant', '#pair'])
+        self.assertEqual((asked['speakers'], asked['outside']), (['assistant', 'engineer'], ['outsider']))
+        self.assertEqual([send('answer', message_id=asked['message_id'], speaker=name)['text'] for name in asked['speakers']], ['Yes.', 'No.'])
+        self.assertEqual(send('lesson', title='t', lesson='l', language='Rust')['trust'], 'unverified')
+        lounge = self.ask('GET', '/api/v1/lounge')[1]
+        self.assertEqual([item['from'] for item in lounge['recent']], ['user', 'assistant', 'engineer', 'user'])
+        self.assertIn('Rust', self.ask('GET', '/api/v1/info')[1]['languages'])
+
+    def test_developer_persona_checks_what_it_writes(self):
+        self.start(says('```python\nprint(1)\n```'))
+        answer = self.ask('POST', '/api/v1/command', json.dumps({'text': 'print one in python', 'persona': 'developer'}).encode())[1]
+        self.assertIn('python accepts it', answer['checked'])
+
     def test_read_only_page_and_failed_model(self):
         self.start(read_only=True)
         with mock.patch('sys.stderr', io.StringIO()):
-            for path, body in (('note', {'kind': 'speech', 'text': 'x'}), ('persona', {'title': 'x', 'instructions': 'y'})):
+            for path, body in (('note', {'kind': 'speech', 'text': 'x'}), ('persona', {'title': 'x', 'instructions': 'y'}), ('ask', {'text': 'x', 'to': ['assistant']}),
+                               ('swarm', {'name': 'x', 'members': ['a']}), ('lesson', {'title': 'x', 'lesson': 'y'})):
                 self.assertEqual(self.ask('POST', '/api/v1/' + path, json.dumps(body).encode())[0], 400)
             self.start(says(''))
             self.assertEqual(self.ask('POST', '/api/v1/image', JPEG)[0], 502)

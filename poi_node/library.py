@@ -91,7 +91,7 @@ def plain(text):
 def classify(ollama, model, paper):
     """Ask a local model what kind of evidence an abstract describes."""
     reply = ollama.post('/api/chat', {
-        'model': model, 'stream': False, 'think': False, 'options': {'temperature': 0, 'num_ctx': 4096, 'num_predict': 40},
+        'model': model, 'stream': False, 'think': False, 'options': {'temperature': 0, 'num_predict': 40},
         'format': {'type': 'object', 'properties': {'evidence': {'type': 'string', 'enum': [*EVIDENCE, 'unclear']}}, 'required': ['evidence']},
         'messages': [{'role': 'system', 'content': CLASSIFY}, {'role': 'user', 'content': f'{paper["title"]}\n\n{paper["abstract"][:5000]}'}]})
     try:

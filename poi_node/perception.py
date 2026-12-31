@@ -9,7 +9,7 @@ import math
 import sys
 import wave
 from array import array
-from .ollama import DEFAULT_URL, Ollama, OllamaError
+from .ollama import CONTEXT, DEFAULT_URL, Ollama, OllamaError
 
 IMAGE_LIMIT = 20 * 1024 * 1024
 AUDIO_LIMIT = 500 * 1024 * 1024
@@ -62,9 +62,9 @@ def has_speech(levels):
 
 
 class Perception:
-    def __init__(self, vision_model=None, speech_model=None, url=DEFAULT_URL, timeout=600):
+    def __init__(self, vision_model=None, speech_model=None, url=DEFAULT_URL, timeout=600, context=CONTEXT):
         self.vision_model, self.speech_model = vision_model, speech_model
-        self.ollama = Ollama(url, timeout)
+        self.ollama = Ollama(url, timeout, context)
 
     def describe(self, data, question=None):
         if self.vision_model is None:
@@ -72,7 +72,7 @@ class Perception:
         if len(data) > IMAGE_LIMIT or image_type(data) is None:
             raise ValueError('the image must be a PNG, JPEG or WebP file of at most 20 MB')
         reply = self.ollama.post('/api/chat', {
-            'model': self.vision_model, 'stream': False, 'think': False, 'options': {'temperature': 0, 'num_ctx': 4096, 'num_predict': 400},
+            'model': self.vision_model, 'stream': False, 'think': False, 'options': {'temperature': 0, 'num_predict': 400},
             'messages': [{'role': 'user', 'content': question or DESCRIBE, 'images': [base64.b64encode(data).decode('ascii')]}]})
         try:
             text = reply['message']['content'].strip()

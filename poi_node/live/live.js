@@ -18,6 +18,7 @@ async function api(path, body, headers = {}) {
   const data = await response.json();
   if (response.status === 401) throw new Error('This link has expired. Open the newest link from the PoI Live window.');
   if (!response.ok) throw new Error(data.error);
+  if (body !== undefined) $('computer').textContent = data.warning ?? '';
   return data;
 }
 
@@ -29,11 +30,18 @@ function element(name, text, parent) {
   return node;
 }
 
+// Plain text, with fenced code shown as code.
+function write(text, parent) {
+  text.split(/^[ \t]*```[^\n]*\n?/m).forEach((part, i) => {
+    if (part.trim()) element(i % 2 ? 'pre' : 'span', part.replace(/^\n+|\s+$/g, ''), parent).classList.toggle('code', i % 2 === 1);
+  });
+}
+
 function log(kind, text, {items = [], save, failed} = {}) {
   const entry = element('li');
   entry.classList.toggle('failed', !!failed);
   element('small', `${new Date().toLocaleTimeString()} · ${kind}`, entry);
-  element('span', text, entry);
+  write(text, entry);
   if (save && !info.read_only) {
     const button = element('button', 'Save as note', entry);
     button.onclick = async () => {
@@ -69,13 +77,60 @@ function choosePersona(name) {
 function listPersonas(personas) {
   $('persona').replaceChildren(...personas.map(persona => new Option(persona.title, persona.name)));
 }
+function listLounge({agents, swarms, recent}) {
+  const ticked = new Set(others());
+  const names = [...Object.entries(agents), ...Object.entries(swarms).map(([name, members]) => [name, `Swarm ${name.slice(1)} (${members.join(', ')})`])];
+  $('others').querySelectorAll('label').forEach(label => label.remove());
+  for (const [name, title] of names) {
+    const label = element('label', '', $('others')), box = element('input', '', label);
+    label.className = 'check';
+    Object.assign(box, {type: 'checkbox', value: name, checked: ticked.has(name)});
+    label.append(title);
+  }
+  showOthers();
+  $('feed').replaceChildren(...recent.toReversed().map(item => {
+    const entry = element('li');
+    element('small', `${new Date(item.at).toLocaleString()} · ` + (item.lesson ? `Lesson from ${item.from} · ${item.trust}` : `${item.from} to ${item.to.join(', ')}`), entry);
+    if (item.title) element('strong', item.title, entry);
+    write(item.text, entry);
+    return entry;
+  }));
+  $('quiet').hidden = recent.length > 0;
+}
+const others = () => [...$('others').querySelectorAll('input:checked')].map(box => box.value);
+function showOthers() { $('asked').textContent = others().length ? `(${others().length} chosen)` : ''; }
+const refresh = async () => listLounge(await api('lounge'));
+
+// The server answers one speaker per request, so each answer appears as soon as it is ready.
+let thread;
+async function ask(text, to) {
+  $('busy').hidden = false;
+  try {
+    const {message_id, speakers, outside} = await api('ask', JSON.stringify({text, to, thread}));
+    thread ??= message_id;
+    log(`You to ${to.join(', ')}`, text);
+    if (outside.length) log('Lounge', `Left for ${outside.join(', ')}. They answer when they next read their messages.`);
+    for (const speaker of speakers) {
+      $('busy').textContent = `${speaker} is thinking…`;
+      const answer = await api('answer', JSON.stringify({message_id, speaker}));
+      log([answer.from, answer.checked, answer.used?.length && 'used ' + answer.used.join(', ')].filter(Boolean).join(' · '), answer.text);
+      say(answer.text.replace(/^[ \t]*```[\s\S]*?^[ \t]*```/gm, ' (code) '));
+    }
+  } finally {
+    $('busy').hidden = true;
+    $('busy').textContent = 'Thinking…';
+    refresh().catch(error => problem(error.message));
+  }
+}
+
 async function run(text, spoken) {
+  if (others().length) return ask(text, [...new Set([$('persona').value, ...others()])]);
   $('busy').hidden = false;
   try {
     const persona = $('persona').value;
     const command = await api('command', JSON.stringify({text, spoken, persona, history: talkedAbout.slice(-20)}));
     if (command.persona && persona === $('persona').value) talkedAbout.push({role: 'user', content: text}, {role: 'assistant', content: command.say});
-    showCommand(command);
+    await showCommand(command);
   } finally { $('busy').hidden = true; }
 }
 
@@ -97,12 +152,14 @@ function say(text) {
 function showCommand(command) {
   const shown = ['search', 'messages', 'report'].includes(command.action) ? command.items : [];
   const tools = command.used?.map(call => call.tool + (call.ok ? '' : ' failed')) ?? [];
-  const details = [command.persona, tools.length && 'used ' + tools.join(', '), command.memory?.length && 'read ' + command.memory.join(', ')].filter(Boolean);
+  if (command.action === 'ask') return ask(command.items[0].text, [command.items[0].to]);
+  const details = [command.persona, command.checked, tools.length && 'used ' + tools.join(', '), command.memory?.length && 'read ' + command.memory.join(', ')].filter(Boolean);
   log([`You: ${command.heard}`, ...details].join(' · '), shown.length ? `${shown.length} found` : command.say, {items: shown, failed: command.action === 'refused'});
   if (command.action === 'persona') choosePersona(command.items[0].name);
   if (command.action === 'look') return camera ? describe() : problem('Start the camera first.');
   if (command.action === 'stop') setListening(false);
-  say(command.say);
+  say(command.say.replace(/^[ \t]*```[\s\S]*?^[ \t]*```/gm, ' (code) '));
+  if (['tell', 'lesson'].includes(command.action)) refresh().catch(error => problem(error.message));
 }
 
 // Microphone. The device is opened on the first use and released as soon as it is not needed.
@@ -341,7 +398,29 @@ $('new-persona').onsubmit = async event => {
     problem();
   } catch (error) { problem(error.message); }
 };
-$('clear').onclick = () => { talkedAbout = []; $('log').replaceChildren(); $('empty').hidden = false; };
+$('others').onchange = () => { thread = undefined; showOthers(); };
+$('refresh').onclick = () => refresh().then(() => problem(), error => problem(error.message));
+$('new-swarm').onsubmit = async event => {
+  event.preventDefault();
+  try {
+    const members = others().filter(name => !name.startsWith('#'));
+    if (!members.length) throw new Error('Tick at least one agent first.');
+    await api('swarm', JSON.stringify({name: $('swarm').value, members}));
+    $('new-swarm').reset();
+    await refresh();
+    problem();
+  } catch (error) { problem(error.message); }
+};
+$('new-lesson').onsubmit = async event => {
+  event.preventDefault();
+  try {
+    await api('lesson', JSON.stringify({title: $('lesson-title').value, lesson: $('lesson').value, language: $('lesson-language').value}));
+    $('new-lesson').reset();
+    await refresh();
+    problem();
+  } catch (error) { problem(error.message); }
+};
+$('clear').onclick = () => { talkedAbout = []; thread = undefined; $('log').replaceChildren(); $('empty').hidden = false; };
 addEventListener('pagehide', () => { stopMic(); stopCamera(); });
 
 function showHelp() {
@@ -354,7 +433,13 @@ try {
   $('help').textContent = info.help;
   listPersonas(info.personas);
   $('persona').disabled = !info.chat;
-  $('edit').hidden = info.read_only || !info.chat;
+  $('edit').hidden = $('new-swarm').hidden = info.read_only || !info.chat;
+  $('also').hidden = info.read_only || !info.chat;
+  $('new-lesson').hidden = info.read_only;
+  for (const language of info.languages) $('lesson-language').append(new Option(language, language));
+  await refresh();
+  // Outside agents write at any time; look only while the page is seen.
+  setInterval(() => { if (!document.hidden && $('busy').hidden && !$('also').contains(document.activeElement)) refresh().catch(error => problem(error.message)); }, 15000);
   $('talk').disabled = $('listen').disabled = !info.speech;
   $('camera').disabled = !info.vision;
   showHelp();

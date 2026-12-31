@@ -37,6 +37,9 @@ python examples/ollama_memory_chat.py --model qwen3:1.7b "What database did we c
 | `memory_remember` | Saves a note as `unverified`; saving again adds a version |
 | `memory_propose` | Suggests a note for signed long-term memory |
 | `message_send`, `message_inbox` | Leaves and reads messages between agents |
+| `lounge_read`, `lesson_share` | Reads group conversations and lessons, and shares a lesson ([lounge](AGENT_LOUNGE.md)) |
+| `language_guide` | Gives rules, an example and lessons for a programming language |
+| `code_check` | [Checks code](AI_CODING.md#what-one-check-covers) with this computer's compilers; off unless you add `serve --allow-code-check` |
 | `observer_report` | Lists what needs a person |
 | `memory_add_image`, `memory_add_audio` | Reads a file into notes; off unless you [turn it on](VISION_AND_SPEECH.md#files) |
 

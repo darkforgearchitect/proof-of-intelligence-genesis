@@ -31,16 +31,22 @@ section { min-width: 0; display: grid; gap: 12px; background: var(--surface); bo
 .state.on::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--critical); }
 meter { width: 100%; height: 10px; }
 video { width: 100%; max-height: 300px; border-radius: 6px; background: #000; }
-#new-persona { display: grid; gap: 6px; }
+#new-persona, #new-lesson { display: grid; gap: 6px; }
+summary { cursor: pointer; }
+fieldset { border: 0; margin: 0; padding: 8px 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+legend { padding: 0; margin-bottom: 6px; }
+#lesson-title { flex: 1; min-width: 180px; }
 textarea { font: inherit; color: var(--ink); background: var(--raised); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; resize: vertical; }
-#log li > span { white-space: pre-wrap; }
+.log li > span { white-space: pre-wrap; }
 #text { flex: 1; min-width: 0; }
-#log { display: grid; gap: 8px; }
-#log li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
-#log li > small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
-#log li.failed { border-color: var(--serious); }
-#log li > button { align-self: start; }
-#log ul { grid-column: 1 / -1; margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-#log ul li { display: block; padding: 6px 10px; white-space: pre-wrap; }
-#log ul small { display: block; color: var(--muted); font-size: 12px; }
+.log { display: grid; gap: 8px; }
+.log li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
+.log li > small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.log li.failed { border-color: var(--serious); }
+.log .code, .log li > strong, .log li > strong ~ span { grid-column: 1 / -1; }
+.log li > button { align-self: start; }
+.log .code { margin: 6px 0; padding: 10px; background: var(--page); border-radius: 6px; overflow-x: auto; font: 12px/1.5 ui-monospace, Consolas, monospace; }
+.log ul { grid-column: 1 / -1; margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.log ul li { display: block; padding: 6px 10px; white-space: pre-wrap; }
+.log ul small { display: block; color: var(--muted); font-size: 12px; }
 @media (max-width: 760px) { main { grid-template-columns: 1fr; padding: 12px; } }

@@ -16,6 +16,7 @@ from poi_node.governance_cli import main, open_state
 from poi_node.governed_promotion import request_digest
 from poi_node.learning_cycle import LearningCycle
 from poi_node.memory_service import MemoryService
+from poi_node.share import Peers
 from test_governed_promotion import Crash, GovernedCase
 
 
@@ -61,6 +62,8 @@ class RoundTripTests(BackupCase):
         with LearningCycle(state) as cycle:
             cycle.observe('genesis', 's', 'topic', 'content')
         MemoryService(state).close()
+        with Peers(state):
+            pass
         (state/'vectors.db').write_bytes(b'')  # derived, so neither copied nor reported
         made = create_backup(state, self.key, self.away/'backups')
         self.assertEqual(set(made['databases']), {path.name for path in state.glob('*.db')} - {'vectors.db'})
