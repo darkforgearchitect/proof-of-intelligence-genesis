@@ -78,6 +78,11 @@ try {
         $null = Memory --agent one send two 'hello'
         Assert ((Memory --agent two inbox).messages[0].text -eq 'hello') 'the message did not arrive'
     }
+    Step 'Load the quantum library' {
+        $null = Memory --namespace quantum learn quantum
+        $hit = (Memory --namespace quantum search 'neglecton').results[0]
+        Assert ($hit.text -match 'PROPOSED|No experiment') 'the library entry was not found'
+    }
     Step 'Observer reports a changed value' {
         $null = Memory --namespace genesis remember topic 'measured value is 43'
         Assert (@((Memory observe).findings | Where-Object { $_.kind -eq 'differs' }).Count -eq 1) 'the difference was not reported'

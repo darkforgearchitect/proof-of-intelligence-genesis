@@ -9,6 +9,7 @@ import sqlite3
 import sys
 import time
 from pathlib import Path
+from . import library
 from .conversation import converse
 from .mcp_server import McpServer
 from .memory_service import MemoryService
@@ -42,6 +43,11 @@ def build_parser():
     personas.add_argument('--save', metavar='TITLE')
     personas.add_argument('--instructions', help='who the model should be; needed with --save')
     personas.add_argument('--remove', metavar='NAME')
+    learn = commands.add_parser('learn', help='fill memory with sourced knowledge on a topic')
+    learn.add_argument('topic', nargs='?', help=f'built in: {", ".join(library.names())}; or the path of your own topic file. Leave out to list areas')
+    learn.add_argument('--area', help='only this area')
+    learn.add_argument('--papers', type=int, default=0, metavar='N', help='also fetch up to N more papers per area from OpenAlex (needs internet)')
+    learn.add_argument('--chat-model', help='local Ollama model that judges what kind of evidence each fetched paper gives')
     commands.add_parser('search').add_argument('question')
     commands.add_parser('recall').add_argument('subject')
     remember = commands.add_parser('remember')
@@ -122,6 +128,15 @@ def chat(service, args):
             history += [{'role': 'user', 'content': text}, {'role': 'assistant', 'content': answer['reply']}]
 
 
+def learn(service, args):
+    if not args.topic:
+        return {name: {area['id']: area['title'] for area in library.load(name)['areas']} for name in library.names()}
+    if not 0 <= args.papers <= 50:
+        raise ValueError('--papers must be 0 to 50')
+    ollama = Ollama(args.ollama_url, timeout=600) if args.chat_model else None
+    return library.learn(service, library.load(args.topic), args.area, args.papers, ollama, args.chat_model)
+
+
 def personas(args):
     with Personas(args.state) as store:
         if args.save:
@@ -164,6 +179,9 @@ def main(argv=None):
                 with Personas(args.state) as store:
                     McpServer(service, store).serve()
                 return 0
+            if args.command == 'learn':
+                show(learn(service, args))
+                return 0
             if args.command == 'chat':
                 chat(service, args)
                 return 0
@@ -176,7 +194,7 @@ def main(argv=None):
         return 0
     except KeyboardInterrupt:
         return 0
-    except (ValueError, KeyError, OSError, sqlite3.Error, OllamaError) as error:
+    except (ValueError, KeyError, OSError, sqlite3.Error, OllamaError, library.LibraryError) as error:
         print(json.dumps({'error': str(error), 'type': type(error).__name__}), file=sys.stderr)
         return 1
 

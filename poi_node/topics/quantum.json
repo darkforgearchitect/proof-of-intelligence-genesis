@@ -1,0 +1,576 @@
+{
+ "title": "Quantum materials and networks",
+ "reviewed": "2026-12-31",
+ "areas": [
+  {
+   "id": "mof-cof-qubits",
+   "title": "Qubits in metal-organic and covalent organic frameworks (MOF, COF)",
+   "queries": [
+    "metal-organic framework qubit electron spin coherence room temperature",
+    "covalent organic framework spin qubit coherence"
+   ],
+   "terms": [
+    "metal-organic framework",
+    "metal–organic framework",
+    "covalent organic framework",
+    "qubit framework"
+   ],
+   "papers": [
+    {
+     "source": "10.1126/sciadv.adi3147",
+     "title": "Room-temperature quantum coherence of entangled multiexcitons in a metal-organic framework",
+     "year": 2024,
+     "venue": "Science Advances",
+     "evidence": "demonstrated",
+     "finding": "Entangled four-electron (quintet) states made by light in a MOF stayed coherent for over 100 nanoseconds at room temperature. No logic gate between separate qubits was reported in the abstract."
+    },
+    {
+     "source": "10.1021/jacs.5c09638",
+     "title": "Ultralong Room-Temperature Qubit Lifetimes of Covalent Organic Frameworks",
+     "year": 2025,
+     "venue": "Journal of the American Chemical Society",
+     "evidence": "demonstrated",
+     "finding": "Radical spins in COF-5 and COF-108 relaxed with T1 of 359 and 306 microseconds at 298 K, and coherence T2 reached 1.3 microseconds. The authors credit rigid frameworks without hydrogen bonds. These are ensemble spin measurements, not a processor."
+    },
+    {
+     "source": "10.1021/jacs.5c20171",
+     "title": "Advancing Room-Temperature Spin Qubits with Naphthalene Diimide-Based Chiral Covalent Organic Frameworks",
+     "year": 2026,
+     "venue": "Journal of the American Chemical Society",
+     "evidence": "demonstrated",
+     "finding": "A chiral COF reached a phase memory time of 1.7 microseconds and T1 of 160.5 microseconds at room temperature."
+    },
+    {
+     "source": "10.1021/jacs.2c07692",
+     "title": "Room-Temperature Quantitative Quantum Sensing of Lithium Ions with a Radical-Embedded Metal–Organic Framework",
+     "year": 2022,
+     "venue": "Journal of the American Chemical Society",
+     "evidence": "demonstrated",
+     "finding": "Radical qubits in a porous MOF identified lithium ions in solution and measured their concentration at room temperature. Sensing is the nearest use of framework qubits."
+    }
+   ],
+   "gaps": [
+    "No MOF or COF paper read for this library reports a two-qubit gate or a processor. Coherence near 1 microsecond at room temperature is about a thousand times shorter than in the best superconducting qubits, which need temperatures near absolute zero."
+   ]
+  },
+  {
+   "id": "hof-sof-qubits",
+   "title": "Qubits in hydrogen-bonded and supramolecular frameworks (HOF, SOF)",
+   "queries": [
+    "hydrogen-bonded organic framework qubit spin coherence",
+    "supramolecular framework molecular qubit coherence"
+   ],
+   "terms": [
+    "hydrogen-bonded organic framework",
+    "supramolecular"
+   ],
+   "papers": [
+    {
+     "source": "10.1038/s41467-024-54989-2",
+     "title": "Phononic modulation of spin-lattice relaxation in molecular qubit frameworks",
+     "year": 2024,
+     "venue": "Nature Communications",
+     "evidence": "demonstrated",
+     "finding": "Hydrogen-bonded networks inside qubit frameworks made spins relax faster. Removing those flexible networks lengthened T1 by one to two orders of magnitude. This is a warning for HOF designs, which are held together by hydrogen bonds."
+    }
+   ],
+   "gaps": [
+    "Searches on 2026-12-31 found no paper reporting coherence times for a HOF or SOF qubit. A 2026 paper (10.1021/acs.chemmater.6c02165) names HOFs among qubit host frameworks, so its references are the place to look next."
+   ]
+  },
+  {
+   "id": "qudits",
+   "title": "Qudits and mixed qubit-qudit systems",
+   "queries": [
+    "qudit quantum processor experiment",
+    "qubit qudit hybrid gate",
+    "qudit quantum error correction"
+   ],
+   "terms": [
+    "qudit",
+    "qutrit",
+    "ququart"
+   ],
+   "papers": [
+    {
+     "source": "10.1038/s41586-025-08899-y",
+     "title": "Quantum error correction of qudits beyond break-even",
+     "year": 2025,
+     "venue": "Nature",
+     "evidence": "demonstrated",
+     "finding": "An error-corrected logical qutrit (3 levels) and ququart (4 levels) were built with the Gottesman-Kitaev-Preskill bosonic code and outlived the best uncorrected equivalent, as the title states."
+    },
+    {
+     "source": "10.1038/s41567-022-01658-0",
+     "title": "A universal qudit quantum processor with trapped ions",
+     "year": 2022,
+     "venue": "Nature Physics",
+     "evidence": "demonstrated",
+     "finding": "A trapped-ion processor ran universal qudit operations with up to 7 levels per ion, at a performance similar to qubit processors."
+    },
+    {
+     "source": "10.1038/s41467-023-37375-2",
+     "title": "Native qudit entanglement in a trapped ion quantum processor",
+     "year": 2023,
+     "venue": "Nature Communications",
+     "evidence": "demonstrated",
+     "finding": "One gate entangled two qudits directly, for up to 5 levels each."
+    },
+    {
+     "source": "10.48550/arxiv.2405.14752",
+     "title": "Qudit-Generalization of the Qubit Echo and Its Application to a Qutrit-Based Toffoli Gate",
+     "year": 2024,
+     "venue": "arXiv preprint",
+     "evidence": "demonstrated",
+     "finding": "Using a third level of one transmon as a helper gave a three-qubit CCZ gate fidelity of 93.8 percent on IBM hardware. This is a working mixed qubit-qutrit circuit."
+    }
+   ],
+   "gaps": [
+    "None of the qudit results read here ran at room temperature or in a framework material."
+   ]
+  },
+  {
+   "id": "plasmonic-lattices",
+   "title": "Gold and silver nanoparticle lattices and pyramids",
+   "queries": [
+    "plasmonic nanoparticle lattice quantum emitter strong coupling room temperature",
+    "plasmonic nanocavity single emitter strong coupling",
+    "pyramid plasmonic nitrogen-vacancy emission"
+   ],
+   "terms": [
+    "plasmon"
+   ],
+   "papers": [
+    {
+     "source": "10.1038/nature17974",
+     "title": "Single-molecule strong coupling at room temperature in plasmonic nanocavities",
+     "year": 2016,
+     "venue": "Nature",
+     "evidence": "demonstrated",
+     "finding": "Single dye molecules under gold nanoparticles coupled strongly to light at room temperature, with Rabi frequencies of 300 meV. This is light-matter coupling, not a stored qubit."
+    },
+    {
+     "source": "10.1021/acs.nanolett.7b01436",
+     "title": "Ultrabright Linearly Polarized Photon Generation from a Nitrogen Vacancy Center in a Nanocube Dimer Antenna",
+     "year": 2017,
+     "venue": "Nano Letters",
+     "evidence": "demonstrated",
+     "finding": "A nitrogen-vacancy centre between two silver nanocubes gave 850,000 photon counts per second with high single-photon purity (g2(0) = 0.08)."
+    },
+    {
+     "source": "10.1515/nanoph-2019-0136",
+     "title": "Coupling of deterministically activated quantum emitters in hexagonal boron nitride to plasmonic surface lattice resonances",
+     "year": 2019,
+     "venue": "Nanophotonics",
+     "evidence": "demonstrated",
+     "finding": "Groups of colour centres in boron nitride were coupled to the shared resonance of a metal nanoparticle lattice."
+    },
+    {
+     "source": "10.1002/adom.202202548",
+     "title": "Pyramidal Hyperbolic Metasurfaces Enhance Spontaneous Emission of Nitrogen-Vacancy Centers in Nanodiamond",
+     "year": 2023,
+     "venue": "Advanced Optical Materials",
+     "evidence": "demonstrated",
+     "finding": "A pyramid-shaped metasurface sped up light emission from nitrogen-vacancy centres. It changes how quickly they emit; it does not make the pyramid a qubit."
+    }
+   ],
+   "gaps": [
+    "Searches on 2026-12-31 found no experiment in which a gold pyramid apex or a gold and silver nanoparticle lattice stored or processed a qubit. The demonstrated role of these metals is to collect and strengthen light from separate emitters. Metals also absorb light, which adds loss."
+   ]
+  },
+  {
+   "id": "tantalum",
+   "title": "Tantalum superconducting qubits on sapphire and silicon",
+   "queries": [
+    "tantalum transmon qubit coherence",
+    "tantalum sapphire superconducting resonator loss"
+   ],
+   "terms": [
+    "tantalum"
+   ],
+   "papers": [
+    {
+     "source": "10.1038/s41467-021-22030-5",
+     "title": "New material platform for superconducting transmon qubits with coherence times exceeding 0.3 milliseconds",
+     "year": 2021,
+     "venue": "Nature Communications",
+     "evidence": "demonstrated",
+     "finding": "Replacing niobium with tantalum raised transmon lifetime and coherence above 0.3 milliseconds, seen across 17 devices."
+    },
+    {
+     "source": "10.1038/s41586-025-09687-4",
+     "title": "Millisecond lifetimes and coherence times in 2D transmon qubits",
+     "year": 2025,
+     "venue": "Nature",
+     "evidence": "demonstrated",
+     "finding": "Tantalum on high-resistivity silicon, instead of sapphire, reached lifetimes up to 1.68 milliseconds, because the sapphire itself was a major source of loss. Figures are from the preprint, arXiv 2503.14798."
+    },
+    {
+     "source": "10.48550/arxiv.2603.13174",
+     "title": "Beta Tantalum Transmon Qubits with Quality Factors Approaching 10 Million",
+     "year": 2026,
+     "venue": "arXiv preprint",
+     "evidence": "demonstrated",
+     "finding": "Beta-phase tantalum on sapphire, which forms at room temperature and was thought unsuitable, gave a best quality factor of 10.1 million. Room temperature here is the film growth; the qubits run cold."
+    }
+   ],
+   "gaps": [
+    "Tantalum transmons are superconducting and work only at millikelvin temperatures, so they cannot be part of a room-temperature processor."
+   ]
+  },
+  {
+   "id": "moire-graphene",
+   "title": "Twisted moiré materials",
+   "queries": [
+    "magic-angle twisted bilayer graphene superconductivity",
+    "fractional quantum anomalous Hall twisted moiré"
+   ],
+   "terms": [
+    "twisted",
+    "moiré",
+    "moire",
+    "magic-angle"
+   ],
+   "papers": [
+    {
+     "source": "10.1038/nature26160",
+     "title": "Unconventional superconductivity in magic-angle graphene superlattices",
+     "year": 2018,
+     "venue": "Nature",
+     "evidence": "demonstrated",
+     "finding": "Two graphene sheets twisted by about 1.1 degrees became superconducting below temperatures of up to 1.7 K."
+    },
+    {
+     "source": "10.48550/arxiv.2406.13740",
+     "title": "Superfluid Stiffness and Flat-Band Superconductivity in Magic-Angle Graphene Probed by cQED",
+     "year": 2024,
+     "venue": "arXiv preprint",
+     "evidence": "demonstrated",
+     "finding": "Magic-angle graphene was measured inside a microwave circuit of the kind used for superconducting qubits. It probed the material; it was not run as a qubit."
+    },
+    {
+     "source": "10.1038/s41586-023-06289-w",
+     "title": "Signatures of fractional quantum anomalous Hall states in twisted MoTe2",
+     "year": 2023,
+     "venue": "Nature",
+     "evidence": "demonstrated",
+     "finding": "Twisted MoTe2, not graphene, showed signatures of fractional Hall states without a magnetic field. Such states could host anyons, which this paper did not show."
+    },
+    {
+     "source": "10.1126/science.adw7532",
+     "title": "Signatures of superconductivity near reentrant and fractional quantum anomalous Hall insulators",
+     "year": 2026,
+     "venue": "Science",
+     "evidence": "demonstrated",
+     "finding": "Signatures of superconductivity were seen next to fractional Hall states in the same twisted MoTe2 device, a combination of interest for topological qubits."
+    }
+   ],
+   "gaps": [
+    "No moiré paper read here operated a moiré material as a qubit, and all of the effects listed need temperatures of a few kelvin or lower."
+   ]
+  },
+  {
+   "id": "nv-diamond",
+   "title": "Nitrogen-vacancy and related centres in diamond",
+   "queries": [
+    "nitrogen-vacancy center diamond qubit room temperature",
+    "diamond spin qubit quantum register"
+   ],
+   "terms": [
+    "nitrogen-vacancy",
+    "nitrogen vacancy",
+    "diamond"
+   ],
+   "papers": [
+    {
+     "source": "10.1038/nphys2545",
+     "title": "Room-temperature entanglement between single defect spins in diamond",
+     "year": 2013,
+     "venue": "Nature Physics",
+     "evidence": "demonstrated",
+     "finding": "Two nitrogen-vacancy spins 25 nm apart were entangled at room temperature with fidelity 0.67, and nuclear spins kept the entanglement for milliseconds. This is a true two-qubit result at room temperature."
+    },
+    {
+     "source": "10.1038/s41467-021-24494-x",
+     "title": "Room-temperature control and electrical readout of individual nitrogen-vacancy nuclear spins",
+     "year": 2021,
+     "venue": "Nature Communications",
+     "evidence": "demonstrated",
+     "finding": "A single nitrogen nuclear spin was controlled and read electrically at ambient conditions."
+    },
+    {
+     "source": "10.1038/s41586-022-04819-6",
+     "title": "Fault-tolerant operation of a logical qubit in a diamond quantum processor",
+     "year": 2022,
+     "venue": "Nature",
+     "evidence": "demonstrated",
+     "finding": "Seven spins in diamond ran fault-tolerant operations on one logical qubit using the five-qubit code. The room-temperature papers above are separate experiments."
+    },
+    {
+     "source": "10.1038/s41534-026-01368-y",
+     "title": "Ten-second electron-spin coherence in isotopically engineered diamond",
+     "year": 2026,
+     "venue": "npj Quantum Information",
+     "evidence": "demonstrated",
+     "finding": "A nitrogen-vacancy electron spin stayed coherent for 11.2 seconds with decoupling pulses."
+    }
+   ],
+   "gaps": [
+    "Of the platforms here, diamond has the best evidence for qubits at room temperature. Placing many identical centres close enough to interact remains the main obstacle to scaling."
+   ]
+  },
+  {
+   "id": "time-crystals",
+   "title": "Discrete time crystals",
+   "queries": [
+    "discrete time crystal experiment quantum processor",
+    "discrete time crystal spins"
+   ],
+   "terms": [
+    "time crystal",
+    "time-crystal"
+   ],
+   "papers": [
+    {
+     "source": "10.1038/nature21426",
+     "title": "Observation of discrete time-crystalline order in a disordered dipolar many-body system",
+     "year": 2017,
+     "venue": "Nature",
+     "evidence": "demonstrated",
+     "finding": "A large group of spins in diamond showed the repeating response of a discrete time crystal."
+    },
+    {
+     "source": "10.1038/s41586-021-04257-w",
+     "title": "Time-crystalline eigenstate order on a quantum processor",
+     "year": 2021,
+     "venue": "Nature",
+     "evidence": "demonstrated",
+     "finding": "Superconducting qubits showed time-crystal order and tests that separate it from short-lived look-alikes."
+    },
+    {
+     "source": "10.1126/science.abk0603",
+     "title": "Many-body–localized discrete time crystal with a programmable spin-based quantum simulator",
+     "year": 2021,
+     "venue": "Science",
+     "evidence": "demonstrated",
+     "finding": "Carbon-13 nuclear spins in diamond showed the hallmarks of a localized discrete time crystal for generic starting states."
+    },
+    {
+     "source": "10.1103/revmodphys.95.031001",
+     "title": "Colloquium: Quantum and classical discrete time crystals",
+     "year": 2023,
+     "venue": "Reviews of Modern Physics",
+     "evidence": "review",
+     "finding": "Review of how discrete time crystals are stabilized and how they are observed."
+    }
+   ],
+   "gaps": [
+    "Time crystals are driven phases of matter. The papers read here do not use one as a power source, a clock better than existing clocks, or a working quantum memory."
+   ]
+  },
+  {
+   "id": "anyons",
+   "title": "Anyons and braiding",
+   "queries": [
+    "non-Abelian anyon braiding experiment",
+    "anyon braiding topological quantum computation"
+   ],
+   "terms": [
+    "anyon"
+   ],
+   "papers": [
+    {
+     "source": "10.1038/s41567-020-1019-1",
+     "title": "Direct observation of anyonic braiding statistics",
+     "year": 2020,
+     "venue": "Nature Physics",
+     "evidence": "demonstrated",
+     "finding": "An electronic interferometer showed the braiding phase of anyons in a real material, the 1/3 fractional quantum Hall state. These are Abelian anyons, which are not enough for topological computing by braiding."
+    },
+    {
+     "source": "10.1038/s41586-023-05954-4",
+     "title": "Non-Abelian braiding of graph vertices in a superconducting processor",
+     "year": 2023,
+     "venue": "Nature",
+     "evidence": "demonstrated",
+     "finding": "Non-Abelian exchange was shown for defects in a code state prepared on superconducting qubits. The anyons were built from qubits; they are not particles found in a material."
+    },
+    {
+     "source": "10.1038/s41586-023-06934-4",
+     "title": "Non-Abelian topological order and anyons on a trapped-ion processor",
+     "year": 2024,
+     "venue": "Nature",
+     "evidence": "demonstrated",
+     "finding": "Quantinuum's H2 trapped-ion processor prepared D4 topological order on 27 qubits, at over 98.4 percent fidelity per site, and moved its non-Abelian anyons."
+    },
+    {
+     "source": "10.1038/s41567-024-02529-6",
+     "title": "Non-Abelian braiding of Fibonacci anyons with a superconducting processor",
+     "year": 2024,
+     "venue": "Nature Physics",
+     "evidence": "demonstrated",
+     "finding": "Fibonacci anyons, which are universal for computing by braiding alone, were simulated and braided on superconducting qubits. It is a digital simulation, without the natural noise protection a material would give."
+    }
+   ],
+   "gaps": [
+    "Non-Abelian braiding is demonstrated on qubit processors. No paper read here demonstrates it with quasiparticles in a material, which is what gives topological protection."
+   ]
+  },
+  {
+   "id": "neglectons",
+   "title": "Neglectons and non-semisimple topological computing",
+   "queries": [
+    "non-semisimple topological quantum field theory Ising anyons universal quantum computation",
+    "neglecton braiding"
+   ],
+   "terms": [
+    "neglecton",
+    "non-semisimple"
+   ],
+   "papers": [
+    {
+     "source": "10.1038/s41467-025-61342-8",
+     "title": "Universal quantum computation using Ising anyons from a non-semisimple topological quantum field theory",
+     "year": 2025,
+     "venue": "Nature Communications",
+     "evidence": "proposed",
+     "finding": "Theory: adding one new anyon type (called the neglecton) to Ising anyons makes braiding alone enough for universal computing. No neglecton has been observed in this work; it is a mathematical framework."
+    },
+    {
+     "source": "10.1088/1751-8121/ae91a0",
+     "title": "High-fidelity universal quantum gate compilation for non-semisimple Ising anyons via genetic algorithm-optimized Solovay–Kitaev",
+     "year": 2026,
+     "venue": "Journal of Physics A",
+     "evidence": "simulated",
+     "finding": "Numerical calculation: short braid sequences were found that approximate the Hadamard, T and CNOT gates for non-semisimple Ising anyons."
+    }
+   ],
+   "gaps": [
+    "No experiment has reported a neglecton in the papers found on 2026-12-31. Many search results for the word are self-published uploads that were not peer reviewed; this library leaves those out."
+   ]
+  },
+  {
+   "id": "anyon-photon-interface",
+   "title": "Connecting topological and superconducting qubits to photons",
+   "queries": [
+    "microwave optical quantum transduction superconducting qubit",
+    "flying qubit topological qubit interface photon"
+   ],
+   "terms": [
+    "transduc",
+    "flying",
+    "microwave-to-optical",
+    "microwave and optical"
+   ],
+   "papers": [
+    {
+     "source": "10.1038/s41586-020-3038-6",
+     "title": "Superconducting qubit to optical photon transduction",
+     "year": 2020,
+     "venue": "Nature",
+     "evidence": "demonstrated",
+     "finding": "An excitation of a superconducting qubit was converted into an optical photon through a tiny vibrating resonator."
+    },
+    {
+     "source": "10.1126/science.adg3812",
+     "title": "Entangling microwaves with light",
+     "year": 2023,
+     "venue": "Science",
+     "evidence": "demonstrated",
+     "finding": "Microwave and optical fields were entangled inside a cryostat, a step towards linking superconducting circuits by fibre."
+    },
+    {
+     "source": "10.1038/srep12233",
+     "title": "Robust interface between flying and topological qubits",
+     "year": 2015,
+     "venue": "Scientific Reports",
+     "evidence": "proposed",
+     "finding": "Theory: a microwave photon link between a topological qubit and an ordinary qubit, checked by calculation only."
+    },
+    {
+     "source": "10.48550/arxiv.2610.06203",
+     "title": "Interferometric braiding of non-Abelian anyons",
+     "year": 2026,
+     "venue": "arXiv preprint",
+     "evidence": "proposed",
+     "finding": "Theory: a protocol to measure anyon braiding and to load a flying qubit into a topologically protected memory."
+    },
+    {
+     "source": "10.48550/arxiv.2604.19456",
+     "title": "Photonic Chirality for Braiding and Readout of Non-Abelian Anyons",
+     "year": 2026,
+     "venue": "arXiv preprint",
+     "evidence": "proposed",
+     "finding": "Theory: circulating light in a cavity would control anyon braiding and read it out."
+    }
+   ],
+   "gaps": [
+    "No anyon-to-photon transducer has been demonstrated in the papers found on 2026-12-31. What exists is superconducting-qubit-to-photon conversion and theory for topological qubits."
+   ]
+  },
+  {
+   "id": "quantum-networks",
+   "title": "Quantum networks, including Cisco",
+   "queries": [
+    "entanglement swapping deployed fiber",
+    "quantum network memory nodes entanglement telecom",
+    "quantum data center network entanglement switch"
+   ],
+   "terms": [
+    "quantum network",
+    "quantum internet",
+    "entanglement swapping",
+    "quantum data center",
+    "entanglement distribution"
+   ],
+   "papers": [
+    {
+     "source": "10.48550/arxiv.2604.21902",
+     "title": "Integrated photonic switching of polarization entanglement for distributed quantum computing",
+     "year": 2026,
+     "venue": "arXiv preprint, Cisco Quantum Labs",
+     "evidence": "demonstrated",
+     "finding": "Cisco's switch chip routed polarization-entangled photons between two outputs at 1 MHz with 93.8 percent average fidelity."
+    },
+    {
+     "source": "https://newsroom.cisco.com/content/r/newsroom/en/us/a/y2026/m04/cisco-introduces-universal-quantum-switch-advancing-the-path-to-a-quantum-network.html",
+     "title": "Cisco Introduces Universal Quantum Switch",
+     "year": 2026,
+     "venue": "Cisco press release",
+     "evidence": "company statement",
+     "finding": "Cisco says its research prototype works at room temperature on standard telecom fibre with at most 4 percent average fidelity loss. It also says only polarization encoding has been validated so far; time-bin and frequency-bin are designed in but not yet tested."
+    },
+    {
+     "source": "10.48550/arxiv.2602.15653",
+     "title": "High-rate Scalable Entanglement Swapping Between Remote Entanglement Sources on Deployed New York City Fibers",
+     "year": 2026,
+     "venue": "arXiv preprint, Qunnect, NYU and Cisco",
+     "evidence": "demonstrated",
+     "finding": "Entanglement was swapped between independent sources over 17.6 km of fibre in New York City at more than 1.5 pairs per second."
+    },
+    {
+     "source": "10.1038/s41586-024-07252-z",
+     "title": "Entanglement of nanophotonic quantum memory nodes in a telecom network",
+     "year": 2024,
+     "venue": "Nature",
+     "evidence": "demonstrated",
+     "finding": "Two silicon-vacancy diamond memory nodes were entangled through telecom fibre, with second-long storage. Diamond is the clearest match between the materials here and a fibre network."
+    }
+   ],
+   "gaps": [
+    "To connect to Cisco's switch as tested so far, a node must send polarization-encoded photons at telecom wavelengths. No anyon, MOF or COF qubit in this library has been shown to do that."
+   ]
+  },
+  {
+   "id": "combined-architecture",
+   "title": "The combined room-temperature design",
+   "queries": [],
+   "terms": [],
+   "papers": [],
+   "gaps": [
+    "Status of the full idea (a room-temperature qubit-qudit processor in framework materials with gold and silver nanoparticle lattices, tantalum, moiré graphene, diamond, time crystals and anyons, linked to photons): not demonstrated, and no paper read for this library combines these parts. Its parts conflict on temperature: tantalum qubits, moiré superconductivity and quantum Hall anyons need deep cold, while framework spins and diamond centres can work at room temperature.",
+    "A realistic first experiment from the evidence here: nitrogen-vacancy or framework radical spins at room temperature, with a gold or silver nanostructure to strengthen their light, measured for T1, T2 and photon rate with and without the metal. Each part has been shown separately. This is a suggestion, not a result."
+   ]
+  }
+ ]
+}
