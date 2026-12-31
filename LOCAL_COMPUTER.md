@@ -46,7 +46,7 @@ The model proposes one PowerShell command line, you see exactly what would run a
 - Every proposal, decision and result is kept in the journal.
 - AI tools connected over MCP, the live page and other agents cannot use this. There is no switch that approves everything.
 
-A small model plans badly. Expect `gemma4:e2b` to manage short, plain tasks.
+**Check the result yourself.** In trials with `gemma4:e2b` on Linux it moved a file into a new folder correctly, but asked for the largest file it once took several needless steps and once read correct output wrongly and named the smallest file. Larger models plan better.
 
 ## Fill in sign-up forms
 

@@ -187,7 +187,7 @@ def task(service, args):
         known = {'yes': 'yes', 's': 'stop', 'stop': 'stop', 'n': '', 'no': '', **({} if risks else {'y': 'yes'})}
         return known.get(answer.lower(), answer)
     done = tasks.perform(service, ollama, args.chat_model, args.task, args.folder, approve, lambda text: print(text, flush=True))
-    print(f'\n{done["state"].capitalize()}: {tasks.visible(done["result"])}\n{len(done["ran"])} commands ran, {done["refused"]} refused.')
+    print(f'\n{done["state"].capitalize()}: {tasks.visible(done["result"])}\n{len(done["ran"])} commands ran, {done["refused"]} refused.' + (' The model can misread output, so check its answer against what is shown above.' if done['ran'] else ''))
     return done['state'] == 'done'
 
 

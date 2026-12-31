@@ -62,5 +62,12 @@ With `gemma4:e2b` on a 4-core Linux machine:
 |---|---|
 | Rust, Solidity, Qiskit programs | Accepted at the first try |
 | Word count intent in Python and Go | All tests passed; Go needed one repair |
+| Vyper, two contracts | Both compiled. One counter was complete; the other had no function to set the number, as asked |
+| Q#, three programs | A Bell pair was right. One compiled but prepared its qubit once instead of ten times, so it was wrong. One was rejected |
+| WebAssembly, two functions | Both rejected |
+
+**Two of these programs compiled and were still wrong.** Use an intent with tests where the language allows it, and read the code.
+
+Some slips come back however often the compiler names them, such as `-> None` in Vyper. PoI corrects a short list of these itself, lets the compiler check again, and lists each under `repaired` in the report.
 
 All 17 built-in examples pass their real tool on Linux, and a broken version of each is rejected. A small model often fails in less common languages: the checker says so, but it cannot make the model know them.

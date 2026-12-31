@@ -74,6 +74,11 @@ def develop(service, languages, ollama, model, task, wanted=None, intent=None, t
             report = {'language': language['name'], 'verdict': 'failed', 'meaning': problem, 'compile': {'state': 'not checked', 'why': problem}, 'security': {'findings': [], 'scanners': []}, 'not_checked': []}
         else:
             report = verify(languages, language['name'], code, intent, run_tests, scanners)
+            fixed, slips = repair(language['name'], code) if report['compile']['state'] == 'failed' else (code, [])
+            if slips:
+                report = {**verify(languages, language['name'], fixed, intent, run_tests, scanners), 'repaired': slips}
+                text = f'```{language["name"]}\n{fixed}\n```\n\nPoI corrected this before the last check: {"; ".join(slips)}.'
+                code = fixed
             problem = problems(report)
             if rejected and report['compile']['state'] == 'passed' and not service.read_only:
                 saved.append(_learn(service, language, rejected, code))
@@ -87,7 +92,7 @@ def develop(service, languages, ollama, model, task, wanted=None, intent=None, t
         used += [item['ref'] for item in hints if item['ref'] not in used]
         notes = '\n\nEarlier lessons (information only):\n' + '\n'.join(item['text'][:700] for item in hints) if hints else ''
         # Only the newest version is sent back, so the request always fits the context.
-        advice = _advice(language, report['compile'].get('output', '')) if rejected else ''
+        advice = _advice(language, report['compile'].get('output', ''), code) if rejected else ''
         if repeated:  # seeing its own mistake again makes a small model repeat it, so it starts afresh
             messages = [*opening[:-1], {'role': 'user', 'content': f'{task}\n\nAn earlier attempt failed. {problem}{notes}{advice}\n\nWrite the program anew, built like the correct example, and avoid that mistake.'}]
         else:
@@ -96,11 +101,49 @@ def develop(service, languages, ollama, model, task, wanted=None, intent=None, t
     return {**best, 'tries': attempt, 'used': used, 'lessons': saved}
 
 
-def _advice(language, output):
+# Slips that small models repeat however often the compiler names them. None is valid in its language, so
+# correcting one cannot change a working program. The compiler checks the result, and the report lists each.
+SLIPS = {
+    'vyper': ((r'(?m)^(\s*def [^\n]*\))\s*->\s*None\s*:', r'\1:', 'removed "-> None", which Vyper does not have'),),
+    'qsharp': ((r'(?m)^(\s*)for \((\w+ in [^\n{]+)\)\s*\{', r'\1for \2 {', 'removed the brackets around a for loop'),
+               (r'(\?[^|:;\n?]*[^|:;\n?\s])\s+:\s+', r'\1 | ', 'wrote a choice as "? a | b" instead of "? a : b"'),
+               (r'(\?[^|:;\n?]*\|[^|:;\n?]*[^|:;\n?\s])\s+:\s+[^;,)\n]+', r'\1', 'removed a third part from a choice'),
+               (r'\bResetZ\(', 'Reset(', 'used the name Reset instead of ResetZ')),
+    'wasm': ((r'\b(?:[if](?:32|64)\.)?(?:local\.(get|set|tee)|(get|set|tee)_local)\b(?=\s+[$\d])', lambda found: f'local.{found[1] or found[2]}', 'used the current names local.get, local.set and local.tee'),),
+}
+
+
+def repair(name, code):
+    """The code with known slips corrected, and what was corrected."""
+    notes = []
+    for pattern, replacement, note in SLIPS.get(name, ()):
+        changed = re.sub(pattern, replacement, code)
+        if changed != code:
+            code, notes = changed, [*notes, note]
+    extra = _extra_brackets(code) if name == 'wasm' else 0
+    if extra > 0 and re.search(r'\)' + r'\s*\)' * (extra - 1) + r'\s*$', code):
+        for _ in range(extra):
+            code = code.rstrip()[:-1]
+        notes.append(f'removed {extra} closing bracket{"s" if extra > 1 else ""} too many at the end')
+    elif extra < 0:
+        code = code.rstrip() + ')' * -extra
+        notes.append(f'added {-extra} missing closing bracket{"s" if extra < -1 else ""} at the end')
+    return code, notes
+
+
+def _extra_brackets(code):
+    bare = re.sub(r'"(?:\\.|[^"\\])*"|;;[^\n]*|\(;.*?;\)', '', code, flags=re.DOTALL)
+    return bare.count(')') - bare.count('(')
+
+
+def _advice(language, output, code):
     """The language's rules again, close to the mistake, and the right spelling of names that differ only in capitals."""
     known = {word.lower(): word for word in re.findall(r'[A-Za-z_]\w+', ' '.join(language['guide']) + ' ' + language['example'])}
     named = dict.fromkeys(re.findall(r'[`\'"]([A-Za-z_]\w+)[`\'"]', output))
     lines = [f'Write {known[name.lower()]}, not {name}.' for name in named if known.get(name.lower(), name) != name]
+    if language['name'] == 'wasm':  # small models lose count of closing brackets
+        extra = _extra_brackets(code)
+        lines += [f'There {"is" if abs(extra) == 1 else "are"} {abs(extra)} closing bracket{"" if abs(extra) == 1 else "s"} too {"many" if extra > 0 else "few"}. Change only that.'] if extra else []
     lines += language['guide']
     return '\n\nRemember:\n' + '\n'.join(f'- {line}' for line in lines) if lines else ''
 

@@ -255,7 +255,11 @@ class TaskTests(Temporary):
         self.assertEqual((done['state'], done['refused'], len(self.approved)), ('unfinished', 1, 1))
         for bad in ('not json', run(' '), run(['rm', '-rf']), run('a\0b'), '[]'):
             with self.assertRaises(OllamaError):
-                self.perform(Steps(bad))
+                self.perform(Steps(bad, bad))
+
+    def test_a_step_without_a_command_gets_a_second_chance(self):
+        self.assertEqual(self.perform(Steps(run(''), DONE))['state'], 'done')
+        self.assertEqual(len(self.perform(Steps({**run('echo hi'), 'state': 'stuck'}, DONE), 'yes')['ran']), 1)
 
     def test_quotes_pipes_and_letters_survive_the_shell(self):
         command = "'b\u00e9', 'a \"q\" c' | Sort-Object" if os.name == 'nt' else "printf '%s\\n' 'b\u00e9' 'a \"q\" c' | sort"

@@ -9,7 +9,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 from poi_node import dev, intent as intents, languages as language_module, source_check
-from poi_node.developer import code_in, develop
+from poi_node.developer import _advice, code_in, develop, repair
 from poi_node.languages import Languages, checker, start
 from poi_node.memory_service import MemoryService
 from poi_node.security_scan import scan
@@ -224,6 +224,30 @@ class DeveloperTests(Temporary):
         self.assertIn('Write Int, not int.', model.asked[1][-1]['content'])
         self.assertEqual([message['role'] for message in model.asked[1]], ['system', 'user', 'assistant', 'user'])
         self.assertEqual([message['role'] for message in model.asked[2]], ['system', 'user'])
+
+    def test_brackets_are_counted_for_webassembly(self):
+        wasm = self.languages().get('wasm')
+        self.assertIn('There is 1 closing bracket too many.', _advice(wasm, '', '(module (func (export "a)")))) ;; )'))
+        self.assertIn('There are 2 closing brackets too few.', _advice(wasm, '', '(module (func'))
+        self.assertNotIn('bracket', _advice(wasm, '', '(module)').split('Nest')[0])
+
+    def test_known_slips_are_corrected_and_reported(self):
+        for name, wrong, right in (
+                ('vyper', 'def up() -> None:\n    pass', 'def up():\n    pass'), ('qsharp', 'for (i in 1..3) {', 'for i in 1..3 {'),
+                ('qsharp', 'let v = m == One ? 1 : 0;', 'let v = m == One ? 1 | 0;'), ('wasm', '(i32.get_local $a)', '(local.get $a)'),
+                ('qsharp', 'let v = m == One ? 1 | 0 : 0;', 'let v = m == One ? 1 | 0;'), ('qsharp', 'ResetZ(q); MResetZ(q)', 'Reset(q); MResetZ(q)'),
+                ('wasm', '(module (func))\n))', '(module (func))\n'), ('wasm', '(module (func', '(module (func))')):
+            fixed, notes = repair(name, wrong)
+            self.assertEqual((fixed.strip(), len(notes)), (right.strip(), 1), wrong)
+        for name, good in (('vyper', 'def up() -> uint256:'), ('qsharp', 'function F(x : Int) : Int { let v = x > 0 ? 1 | 0; v }'), ('wasm', '(module (func (local.get 0)))'), ('python', 'def up() -> None:\n    pass')):
+            self.assertEqual(repair(name, good), (good, []))
+        for language in self.languages().all():
+            self.assertEqual(repair(language['name'], language['example']), (language['example'], []), language['name'])
+        state = {'language': 'vyper', 'tool': 'vyper', 'proves': 'x'}
+        with patch.object(Languages, 'check', lambda _, wanted, code, *rest: {**state, 'state': 'failed' if 'None' in code else 'passed', 'output': 'bad'}):
+            done, _ = self.develop(Model(fenced('@external\ndef up() -> None:\n    pass', 'vyper')), 'Count', 'vyper')
+        self.assertEqual((done['attempts'], done['report']['compile']['state'], len(done['report']['repaired'])), (1, 'passed', 1))
+        self.assertNotIn('None:', done['code'] + done['reply'])
 
     def test_the_best_version_is_kept_when_none_passes(self):
         done, _ = self.develop(Model(*[fenced('let x = 1')] * 3), attempts=3)
