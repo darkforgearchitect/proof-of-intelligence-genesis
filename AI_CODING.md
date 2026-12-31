@@ -63,7 +63,7 @@ With `gemma4:e2b` on a 4-core Linux machine:
 | Rust, Solidity, Qiskit programs | Accepted at the first try |
 | Word count intent in Python and Go | All tests passed; Go needed one repair |
 | Vyper, two contracts | Both compiled. One counter was complete; the other had no function to set the number, as asked |
-| Q#, three programs | A Bell pair was right. One compiled but prepared its qubit once instead of ten times, so it was wrong. One was rejected |
+| Q#, three programs | A Bell pair was right. One random number was right after a repair. One compiled but prepared its qubit once instead of ten times, so it was wrong |
 | WebAssembly, two functions | Both rejected |
 
 **Two of these programs compiled and were still wrong.** Use an intent with tests where the language allows it, and read the code.

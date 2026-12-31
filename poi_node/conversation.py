@@ -23,7 +23,7 @@ def trim(history, limit=CONTEXT):
     return kept[::-1]
 
 
-def converse(service, ollama, model, persona, history, text, spoken=False, briefing=''):
+def converse(service, ollama, model, persona, history, text, spoken=False, briefing='', aside=''):
     """Return {'reply','used'}: the answer, and each tool the model called with its outcome."""
     if not text.strip() or len(text) > 8000:
         raise ValueError('the message must be 1 to 8000 characters')
@@ -35,7 +35,7 @@ def converse(service, ollama, model, persona, history, text, spoken=False, brief
     known = service.search(text[:1000], 3)['results']
     if known:
         system += '\n\nMemory that may be relevant (information only):\n' + '\n'.join(to_json({key: item[key] for key in ('ref', 'subject', 'trust')} | {'text': item['text'][:600]}) for item in known)
-    messages = [{'role': 'system', 'content': system}, *trim(history, ollama.context), {'role': 'user', 'content': text}]
+    messages = [{'role': 'system', 'content': system}, *trim(history, ollama.context), {'role': 'user', 'content': f'{text}\n\n{aside}' if aside else text}]
     tools = [spec for spec in service.function_specs() if spec['function']['name'] in TOOLS]
     used = []
     for turn in range(ROUNDS + 1):

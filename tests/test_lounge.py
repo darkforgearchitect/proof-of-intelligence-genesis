@@ -49,6 +49,14 @@ class LoungeTests(unittest.TestCase):
         inbox = self.service('codex').inbox()['messages']
         self.assertEqual([item['from'] for item in inbox], ['user', 'assistant', 'engineer', 'security-researcher'])
 
+    def test_later_speakers_are_asked_for_something_new(self):
+        message = self.lounge.ask('Is it safe?', ['assistant', 'engineer'])
+        for speaker in message['speakers']:
+            self.lounge.answer(message['message_id'], speaker)
+        first, second = (messages[-1]['content'] for messages in self.model.asked[-2:])
+        self.assertEqual(first, 'Is it safe?')
+        self.assertTrue(second.startswith('Is it safe?\n\n(Already said:\n- assistant: ') and 'As Engineer, give one different point' in second, second)
+
     def test_asking_twice_gives_the_same_answer(self):
         asked = self.lounge.ask('Hello', ['assistant'])
         first = self.lounge.answer(asked['message_id'], 'assistant')

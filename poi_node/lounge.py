@@ -63,12 +63,13 @@ class Lounge:
         to = [message['to']] if isinstance(message['to'], str) else message['to']
         persona, voice = self.service.personas.get(speaker), self.service.speaking_as(speaker)
         thread = message.get('thread') or message['id']
-        briefing = self._briefing(message, speaker, to, journal.by_topic(namespace, ['message'], limit=40, thread=thread))
+        said = journal.by_topic(namespace, ['message'], limit=40, thread=thread)
+        briefing = self._briefing(message, speaker, to, said)
         if speaker == 'developer':
             result = develop(voice, voice.languages, self.ollama, self.model, message['text'], (voice.languages.mentioned(message['text']) or {}).get('name'), instructions=f'{persona["instructions"]}\n\n{briefing}')
             text, details = result['reply'], {'checked': summary(result['report'])} if result['report'] else {}
         else:
-            result = converse(voice, self.ollama, self.model, persona, [], message['text'], briefing=briefing)
+            result = converse(voice, self.ollama, self.model, persona, [], message['text'], briefing=briefing, aside=self._aside(speaker, [item for item in said if item.get('reply_to') == message['id'] and item['source'] != speaker]))
             text, details = result['reply'], {'used': [call['tool'] for call in result['used']]}
         payload = {'to': [name for name in dict.fromkeys([message['source'], *to]) if name != speaker], 'text': text[:ANSWER_LIMIT], 'reply_to': message['id'], 'thread': thread, 'persona': True, **details}
         try:
@@ -76,6 +77,13 @@ class Lounge:
         except ValueError:  # another window answered first
             return self._shown(journal.event(namespace, key=key))
         return self._shown(journal.event(namespace, event_id))
+
+    def _aside(self, speaker, answers):
+        """Asks for something new, right after the question: a small model overlooks it in the instructions above."""
+        if not answers:
+            return ''
+        said = '\n'.join(f'- {item["source"]}: {item["text"][:300]}' for item in answers[-6:])
+        return (f'(Already said:\n{said}\nDo not say any of that again. As {self.titles[speaker]}, give one different point from your own field: a risk, a next step, an alternative, or a mistake in what was said.)')
 
     def _briefing(self, message, speaker, to, thread):
         earlier = [f'{item["source"]}: {item["text"][:1200]}' for item in thread if item['id'] != message['id']]
