@@ -113,6 +113,15 @@ try {
         Assert ($found.threads -ge 1 -and $found.memory_gb -gt $found.free_memory_gb -and $found.processor) 'the hardware was not recognised'
         Write-Host "      $($found.processor), $($found.cores) cores, $($found.threads) threads, $($found.memory_gb) GB, graphics: $($found.graphics -join ', ')"
     }
+    $ready = @((& $Python -m poi_node.simulate status | Out-String | ConvertFrom-Json).ready)
+    if ($ready -contains 'qudit') {
+        Step "Simulate and check ($($ready -join ', '))" {
+            foreach ($name in $ready | Where-Object { $_ -ne 'circuit' }) {
+                $report = & $Python -m poi_node.simulate --state $state run $name | Out-String | ConvertFrom-Json
+                Assert ($report.verdict -eq 'agrees') "$name did not agree with its checks"
+            }
+        }
+    } else { Write-Host 'SKIP  Simulations: the simulation extra is not installed (see SIMULATION.md)' }
     Step 'Observer reports a changed value' {
         $null = Memory --namespace genesis remember topic 'measured value is 43'
         Assert (@((Memory observe).findings | Where-Object { $_.kind -eq 'differs' }).Count -eq 1) 'the difference was not reported'

@@ -40,6 +40,7 @@ python examples/ollama_memory_chat.py --model qwen3:1.7b "What database did we c
 | `lounge_read`, `lesson_share` | Reads group conversations and lessons, and shares a lesson ([lounge](AGENT_LOUNGE.md)) |
 | `language_guide` | Gives rules, an example and lessons for a programming language |
 | `code_check` | [Checks code](AI_CODING.md#what-one-check-covers) with this computer's compilers; off unless you add `serve --allow-code-check` |
+| `simulate` | [Runs a checked simulation](SIMULATION.md) and saves the result as a note; off unless you add `serve --allow-simulation` |
 | `observer_report` | Lists what needs a person |
 | `memory_add_image`, `memory_add_audio` | Reads a file into notes; off unless you [turn it on](VISION_AND_SPEECH.md#files) |
 

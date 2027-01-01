@@ -24,6 +24,7 @@ Build a portable intelligence-support layer that can **observe, remember, retrie
 | Local computer | Measures and tunes local models, checks health, and does tasks and sign-up forms with your approval ([guide](LOCAL_COMPUTER.md)) | Approved commands run with your rights, not in a sandbox |
 | Sharing | Signed, encrypted notes and lessons sent directly between chosen computers ([guide](SHARING.md)) | Files carried by you; received notes stay unverified |
 | Knowledge library | Sourced entries by topic, each labelled demonstrated, simulated or proposed; includes quantum materials and networks, and security research ([guide](KNOWLEDGE_LIBRARY.md)) | Read from abstracts; unverified until signed |
+| Simulation | Quantum circuits, qudits, a molecule, the Hubbard model, driven spins and hybrid learning with Cirq, qsim, OpenFermion and TensorFlow, each checked independently ([guide](SIMULATION.md)) | Small systems on a classical computer; not device measurements |
 | Research discovery | Google Grounding and Crossref adapters | Discovered sources are not automatically verified |
 | Cognitive workspace | Bounded cooperating message handlers | Not a conscious mind or autonomous executor |
 | Cognitive journal | Durable events, deduplication and replay cursors | Local-only event bus |
@@ -121,6 +122,7 @@ Open `http://127.0.0.1:8772/telemetry` locally. The endpoint is read-only, local
 - `GOVERNED_PROMOTION.md`: signed memory promotion, correction, invalidation, recovery, audit and operator CLI.
 - `MEMORY_SERVICE.md`: MCP server, tools, search by meaning, agent messages and observer.
 - `AI_CODING.md`: languages, code checks, the Dynamic Developer and intent files.
+- `SIMULATION.md`: quantum and learning simulations and their checks.
 - `AGENT_LOUNGE.md`: group conversations, swarms and lessons.
 - `LOCAL_COMPUTER.md`: tuning, health, approved tasks and sign-up forms.
 - `SHARING.md`: notes and lessons between computers.
