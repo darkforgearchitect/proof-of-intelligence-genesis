@@ -322,6 +322,7 @@ class DeveloperTests(Temporary):
         done, _ = self.develop(model, intent=intents.load(ROOT/'examples'/'word_count.intent.toml'))
         self.assertEqual((done['report']['compile']['state'], done['tries']), ('passed', 2))
         self.assertIn('holds no program', model.asked[1][-1]['content'])
+        self.assertIn('You have no tools', model.asked[0][0]['content'])  # else some write a call to a tool that does not exist
 
     def test_talk_without_code(self):
         done, _ = self.develop(Model('What should it do?'), wanted=None)

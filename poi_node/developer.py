@@ -16,7 +16,7 @@ from .verifier import problems, verify
 ATTEMPTS = 4
 FENCE = re.compile(r'^[ \t]*```([^\n`]*)\n(.*?)(?:^[ \t]*```[ \t]*$|\Z)', re.MULTILINE | re.DOTALL)
 ROLE = 'You are a senior developer who writes correct, complete, secure code.'
-WRITE = 'When code is asked for, give the whole program in one fenced block marked with its language, then at most three sentences. Real tools will check it.'
+WRITE = 'When code is asked for, give the whole program in one fenced block marked with its language, then at most three sentences. You have no tools and cannot write files: the block is the program. Real tools will check it.'
 LESSON = 'Lesson, {}: {}'
 
 
