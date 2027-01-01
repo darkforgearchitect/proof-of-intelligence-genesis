@@ -206,6 +206,12 @@ class IntentTests(Temporary):
             with self.assertRaisesRegex(intents.IntentError, message):
                 intents.parse(self.TEXT.replace(old, new, 1))
 
+    def test_models_are_told_exactly_how_a_program_is_called(self):
+        text = intents.describe(intents.parse('name = "add"\ngoal = "Add"\noutput = "list of integer"\n[inputs]\nnumbers = "list of integer"\nup = "boolean"\n[[tests]]\ninputs = { numbers = [1, 2], up = true }\noutput = [3]'), True)
+        for part in ('exactly 2 command-line arguments:\n1. numbers: the whole list in this one argument', r"the single argument '1\n2'", '2. up: true or false\nIt reads nothing else', 'one item per line.'):
+            self.assertIn(part, text)
+        self.assertIn('called with no arguments. It reads', intents.describe(intents.parse('name = "hi"\ngoal = "Say hi"\noutput = "text"\n[[tests]]\ninputs = {}\noutput = "hi"'), True))
+
     def test_values_are_compared_by_type(self):
         for printed, expected, same in (('3\n', 3, True), ('3.0', 3, True), ('4', 3, False), ('x', 3, False), ('0.30000000000000004', 0.3, True), ('True\n', True, True), ('1', True, False), ('a b\n', 'a b', True), (' a', 'a', False),
                                         ('1\n2\n', [1, 2], True), ('', [], True), ('1', [1, 2], False)):
@@ -310,6 +316,12 @@ class DeveloperTests(Temporary):
     def test_the_best_version_is_kept_when_none_passes(self):
         done, _ = self.develop(Model(*[fenced('let x = 1')] * 3), attempts=3)
         self.assertEqual((done['tries'], done['report']['verdict'], done['code'].strip()), (3, 'failed', 'let x = 1'))
+
+    def test_an_intent_is_asked_for_again_when_the_answer_has_no_program(self):
+        model = Model('I would split the text and count.', fenced(COUNT['python']))
+        done, _ = self.develop(model, intent=intents.load(ROOT/'examples'/'word_count.intent.toml'))
+        self.assertEqual((done['report']['compile']['state'], done['tries']), ('passed', 2))
+        self.assertIn('holds no program', model.asked[1][-1]['content'])
 
     def test_talk_without_code(self):
         done, _ = self.develop(Model('What should it do?'), wanted=None)

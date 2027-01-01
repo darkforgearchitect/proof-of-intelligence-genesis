@@ -142,7 +142,7 @@ def measure(client, model, store, languages, run_tests, say=lambda text: None):
                 notes.append(f'{language["title"]} tests did not run: {tests["why"][:200]}')
             solved = bool(report) and report['compile']['state'] == 'passed' and tests.get('state') != 'failed'
             programs.append({'task': task['name'], 'language': name, 'solved': solved, 'tested': tests.get('state') in ('passed', 'failed'), 'tries': done['tries'] if report else TRIES,
-                             **({} if solved else {'why': (problems(report) if report else 'it gave no program')[:400]})})
+                             **({} if solved else {'why': (problems(report) if report else f'it gave no program: {done["reply"]}' if done else 'it gave no answer')[:400]})})
             say(f'{model}: {task["name"]} in {language["title"]}: {"solved" if solved else "not solved"}' + (f' at try {programs[-1]["tries"]}' if solved else ''))
             if not solved:
                 say('  ' + programs[-1]['why'].replace('\n', '\n  '))

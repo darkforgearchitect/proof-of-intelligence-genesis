@@ -67,6 +67,9 @@ def develop(service, languages, ollama, model, task, wanted=None, intent=None, t
         if code is None:
             if best:
                 break  # it stopped writing code, so keep the last version
+            if intent and attempt < attempts:  # an intent always wants a program; other requests may be talk
+                messages = [*opening, {'role': 'assistant', 'content': text[:ollama.context]}, {'role': 'user', 'content': 'That holds no program. Give the whole program in one fenced block.'}]
+                continue
             return {'reply': text, 'language': None, 'code': None, 'report': None, 'attempts': attempt, 'used': used, 'lessons': []}
         language = written
         repeated, previous = code == previous, code

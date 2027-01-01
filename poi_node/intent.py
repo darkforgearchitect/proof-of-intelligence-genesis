@@ -12,8 +12,7 @@ from .languages import PLACES, fill, run, start
 
 SCALARS = {'integer': int, 'number': (int, float), 'boolean': bool, 'text': str}
 FIELDS = {'name', 'goal', 'languages', 'rules', 'inputs', 'output', 'tests'}
-CONTRACT = ('Write a complete program. It receives {inputs} as command-line arguments in that order, reads nothing else, and prints only the result to standard output. '
-            'A boolean is written true or false. A list is one argument with one item per line, or an empty argument when it is empty; print a list with one item per line.')
+CONTRACT = 'Write a complete program. It is called with {arguments}It reads nothing else, and prints only the result to standard output{output}.'
 
 
 class IntentError(ValueError):
@@ -87,11 +86,26 @@ def describe(intent, runnable):
     if 'output' in intent:
         lines.append(f'Output: {intent["output"]}')
         if runnable:
-            lines.append(CONTRACT.format(inputs=', '.join(intent['inputs']) or 'nothing'))
+            lines.append(_contract(intent))
     lines += ['Rules:', *(f'- {rule}' for rule in intent['rules'])] if intent['rules'] else []
     if intent['tests']:
         lines += ['Examples it must satisfy:', *(f'- {", ".join(f"{name} = {value!r}" for name, value in test["inputs"].items())} gives {test["output"]!r}' for test in intent['tests'][:8])]
     return '\n'.join(lines)
+
+
+def _contract(intent):
+    """How the program is called. Models take a list for several arguments unless an example shows that it is one."""
+    told = []
+    for name, kind in intent['inputs'].items():
+        if kind.startswith('list'):
+            example = next((encode(test['inputs'][name]) for test in intent['tests'] if len(test['inputs'][name]) > 1), None)
+            told.append(f'{name}: the whole list in this one argument, its items separated by line breaks' + (f' (for example the single argument {example!r})' if example else '') + ', or an empty argument when the list is empty')
+        else:
+            told.append(name + (': true or false' if kind == 'boolean' else ''))
+    count = len(told)
+    arguments = f'exactly {count} command-line argument{"" if count == 1 else "s"}:\n' + '\n'.join(f'{number}. {text}' for number, text in enumerate(told, 1)) + '\n' if told else 'no arguments. '
+    output = ', one item per line' if intent['output'].startswith('list') else ', as true or false' if intent['output'] == 'boolean' else ''
+    return CONTRACT.format(arguments=arguments, output=output)
 
 
 def encode(value):
