@@ -1,0 +1,6 @@
+{
+  "title": "Full-stack starter in Python",
+  "summary": "A working task board with SQLite, a JSON service, a page and tests, using only the Python standard library",
+  "start": "python service.py",
+  "test": "python -m unittest discover -s tests"
+}

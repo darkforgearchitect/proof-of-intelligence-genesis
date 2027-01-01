@@ -12,7 +12,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from . import hardware, intent as intents, project, tasks, team as teams, trial, tuner
+from . import hardware, intent as intents, project, tasks, team as teams, trial, tuner, workshop_cli
 from .developer import build, develop
 from .health import health
 from .languages import Languages, checker, version
@@ -95,6 +95,7 @@ def build_parser():
     tune.add_argument('--show', action='store_true', help='show the current settings, measurements and changes')
     tune.add_argument('--reset', action='store_true', help='forget them and use automatic settings')
     tune.add_argument('--team', action='store_true', help='measure every model of the team')
+    workshop_cli.add_parsers(commands)
     check_up = commands.add_parser('health', help='check memory, disk, databases and Ollama')
     check_up.add_argument('--repair', action='store_true', help='make the repairs that are safe')
     check_up.add_argument('--watch', type=int, metavar='SECONDS', help='repeat until Ctrl+C, and show changes only')
@@ -168,9 +169,19 @@ def make(service, args):
     for done in build(service, service.languages, ollama, model, wanted, args.language, run_tests=args.run_tests, scanners=not args.no_scanners, rules=rules):
         language = service.languages.get(done['language']) if done['language'] else None
         name = ''.join(letter if letter.isalnum() else '_' for letter in wanted['name'].lower())
-        show(result(done, save(Path(args.out)/f'{name}_{language["name"]}{language["extension"]}', done['code']) if args.out and language else None))
+        shown = result(done, save(Path(args.out)/f'{name}_{language["name"]}{language["extension"]}', done['code']) if args.out and language else None)
+        hosted = workshop_cli.host_tested(service, args.intent, wanted, done) if language else None
+        show({**shown, **({'workshop': hosted} if hosted else {})})
         verdicts.append(done['report']['verdict'] if done['report'] else 'failed')
     return 'failed' not in verdicts
+
+
+def beside(path):
+    """Python modules in the folder of a file and the one above it, which the file may import."""
+    if path.suffix != '.py':
+        return ()
+    here = path.resolve().parent
+    return sorted({item.stem for folder in (here, here.parent) for item in folder.glob('*.py') if item.stem.isidentifier()} | {item.parent.name for folder in (here, here.parent) for item in folder.glob('*/__init__.py')} - {path.stem})
 
 
 def check(service, args):
@@ -179,7 +190,7 @@ def check(service, args):
     def one(name):
         path = Path(name)
         with Languages(args.state) as store:  # SQLite connections belong to one thread
-            return verify(store, args.language or path.suffix, path.read_text('utf-8-sig'), intent, args.run_tests, not args.no_scanners)
+            return verify(store, args.language or path.suffix, path.read_text('utf-8-sig'), intent, args.run_tests, not args.no_scanners, beside(path))
     with ThreadPoolExecutor(min(len(args.file), hardware.workers())) as pool:
         reports = dict(zip(args.file, pool.map(one, args.file)))
     show(reports if len(reports) > 1 else reports[args.file[0]])
@@ -314,6 +325,10 @@ def main(argv=None):
             action = {'verify': check, 'write': write, 'build': make, 'say': say, 'task': task}.get(args.command)
             if action:
                 return 0 if action(service, args) else 1
+            if args.command in workshop_cli.COMMANDS:
+                shown, well = workshop_cli.perform(service, args, lambda: crew(args), note)
+                show(shown)
+                return 0 if well else 1
             if args.command == 'host':
                 speakers = crew(args)
                 speakers.need()

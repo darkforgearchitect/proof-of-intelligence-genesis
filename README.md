@@ -20,7 +20,8 @@ Build a portable intelligence-support layer that can **observe, remember, retrie
 | Observer | Lists contradictions, regressions, unanswered questions and pending proposals for a person | Fixed rules; does not judge truth |
 | Vision, speech and personas | Live camera, microphone, voice commands and conversation in a chosen role, using local Ollama models ([guide](VISION_AND_SPEECH.md)) | Models mishear and misread; results stay unverified |
 | Agent Lounge | Conversations between you, agents and swarms, and shared lessons ([guide](AGENT_LOUNGE.md)) | Local models speak one at a time; their agreement proves nothing |
-| Dynamic Developer | Writes, checks and repairs code in 20 languages, or any you add; one intent, many languages ([guide](AI_CODING.md)) | Passing checks do not prove that code is correct or safe |
+| Dynamic Developer | Writes, checks and repairs code in 22 languages, or any you add; one intent, many languages ([guide](AI_CODING.md)) | Passing checks do not prove that code is correct or safe |
+| Workshop and projects | Hosts proven algorithms, tools, gates, agents, workflows and frameworks over MCP, and runs projects with a full agent stack and quality gates ([guide](WORKSHOP.md)) | Gates and tests are no proof of correct or safe software; you accept the results |
 | Local computer | Measures, compares and tunes local models, gives each agent its own, checks health, and does tasks and sign-up forms with your approval ([guide](LOCAL_COMPUTER.md)) | Approved commands run with your rights, not in a sandbox |
 | Sharing | Signed, encrypted notes and lessons sent directly between chosen computers ([guide](SHARING.md)) | Files carried by you; received notes stay unverified |
 | Knowledge library | Sourced entries by topic, each labelled demonstrated, simulated or proposed; includes quantum materials and networks, and security research ([guide](KNOWLEDGE_LIBRARY.md)) | Read from abstracts; unverified until signed |
@@ -122,6 +123,7 @@ Open `http://127.0.0.1:8772/telemetry` locally. The endpoint is read-only, local
 - `GOVERNED_PROMOTION.md`: signed memory promotion, correction, invalidation, recovery, audit and operator CLI.
 - `MEMORY_SERVICE.md`: MCP server, tools, search by meaning, agent messages and observer.
 - `AI_CODING.md`: languages, code checks, the Dynamic Developer and intent files.
+- `WORKSHOP.md`: what agents can reuse, projects, workspaces and the agent stack.
 - `SIMULATION.md`: quantum and learning simulations and their checks.
 - `AGENT_LOUNGE.md`: group conversations, swarms and lessons.
 - `LOCAL_COMPUTER.md`: tuning, several models, health, approved tasks and sign-up forms.

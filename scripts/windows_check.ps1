@@ -20,6 +20,7 @@ function Invoke-Module([int]$Expect, [string]$Module, [string[]]$Arguments) {
 }
 function Poi { Invoke-Module 0 'governance_cli' $args }
 function Memory { Invoke-Module 0 'memory_cli' $args }
+function Dev { Invoke-Module 0 'dev' $args }
 function Assert($Condition, [string]$Message) { if (-not $Condition) { throw $Message } }
 function Step([string]$Name, [scriptblock]$Body) {
     try { . $Body; Write-Host "PASS  $Name" -ForegroundColor Green }
@@ -144,7 +145,19 @@ try {
     Step 'Serve memory to an AI tool over MCP' {
         $request = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}', '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
         $replies = @($request | & $Python -m poi_node.memory_cli --state $state serve | ForEach-Object { $_ | ConvertFrom-Json })
-        Assert ($replies.Count -eq 2 -and $replies[1].result.tools.Count -eq 10) 'the MCP server did not list its 10 tools'
+        Assert ($replies.Count -eq 2 -and $replies[1].result.tools.Count -eq 17) 'the MCP server did not list its 17 tools'
+    }
+    Step 'Use the workshop, a starter and a project' {
+        $ordered = Dev workshop run algorithm:task-order needs=test:build needs=build:plan
+        Assert (($ordered.output -join ' ') -eq 'plan build test') 'the hosted algorithm gave a wrong order'
+        $null = Dev workspace add site "$dir/site" --starter full-stack-python
+        Push-Location "$dir/site"
+        # unittest reports on the error stream, which stops Windows PowerShell 5.1 when it is redirected.
+        try { $null = & $Python -c "import sys, unittest; unittest.main(None, argv=['', 'discover', '-s', 'tests'], testRunner=unittest.TextTestRunner(sys.stdout))"; $passed = $LASTEXITCODE -eq 0 } finally { Pop-Location }
+        Assert $passed 'the tests of the starter failed'
+        $board = Dev project new Shop --goal 'Sell tea' --workflow full-stack-app --workspace site
+        Assert ($board.tasks.Count -eq 9 -and @($board.ready).Count -eq 1) 'the project did not start with its tasks'
+        Assert ((Dev stack --setup).made.Count -eq 5) 'the agent stack was not set up'
     }
     Step 'Back up, verify and restore' {
         $null = Poi backup-keygen --key "$dir/backup.key"

@@ -1,0 +1,15 @@
+name = "merge rankings"
+goal = "Merge several ranked lists into one by reciprocal rank fusion."
+rules = ["Each ranking is one text with its items from best to worst, separated by spaces.", "An item scores 1 / (60 + place) in each ranking that holds it, where the best place is 1.", "The highest total comes first. Equal totals are in alphabetical order."]
+output = "list of text"
+[inputs]
+rankings = "list of text"
+[[tests]]
+inputs = { rankings = ["a b c", "b c d"] }
+output = ["b", "c", "a", "d"]
+[[tests]]
+inputs = { rankings = ["x y", "y x"] }
+output = ["x", "y"]
+[[tests]]
+inputs = { rankings = [] }
+output = []

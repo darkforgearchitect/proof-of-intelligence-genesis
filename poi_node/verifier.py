@@ -7,12 +7,14 @@ VERDICTS = {'failed': 'It does not compile or fails a test.', 'review': 'It comp
             'unchecked': 'Nothing here could compile it.', 'passed': 'Every check that ran passed. This does not prove that it is correct or safe.'}
 
 
-def verify(languages, wanted, code, intent=None, run_tests=False, scanners=True):
+def verify(languages, wanted, code, intent=None, run_tests=False, scanners=True, own=()):
     """Return {'language','verdict','meaning','compile','security','tests','not_checked'}."""
     language = languages.get(wanted)
-    compiled = languages.check(language['name'], code)
+    compiled = languages.check(language['name'], code, **({'own': own} if own else {}))
     security = scan(language, code, scanners and compiled['state'] != 'failed')
     missing = [f'{compiled["tool"]} proves only: {compiled["proves"]}' if 'proves' in compiled and compiled['state'] == 'passed' else compiled.get('why', '')]
+    if own:
+        missing.append(f'use of its own files: {", ".join(sorted(own))}')
     tests = None
     if intent and intent['tests']:
         if compiled['state'] == 'failed':

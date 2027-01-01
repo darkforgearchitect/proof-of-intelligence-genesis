@@ -20,7 +20,8 @@ BROKEN = {'rust': 'fn main() { let x: i32 = "a"; }', 'python': 'let x = 1', 'go'
           'wasm': '(module (func (result i32) nop))', 'yul': 'object "a" { code { ad(1, 2) } }', 'huff': '#define macro MAIN() = takes(0) returns(0) { nope jump }', 'cirq': 'import cirq\ncirq.Hadamard',
           'qiskit': 'from qiskit import execute', 'qsharp': 'operation M() : Unit { Hx(1); }', 'qasm': 'OPENQASM 3.0;\nqubit q; hx q;', 'solidity': 'contract A { uint x = "a"; }',
           'vyper': '@external\ndef f():\n    x = 1', 'dart': 'void main() { int x = "a"; print(x); }', 'flutter': "import 'package:flutter/material.dart';\nvoid main() => runApp(Textt('a'));",
-          'ruby': 'require "json"\nputs JSON.prase("1")', 'rails': 'class Post < ApplicationRecord\n  has_lots :comments\nend', 'django': 'from django.db import models\nclass A(models.Model):\n    b = models.ForeignKey("B")'}
+          'ruby': 'require "json"\nputs JSON.prase("1")', 'rails': 'class Post < ApplicationRecord\n  has_lots :comments\nend', 'django': 'from django.db import models\nclass A(models.Model):\n    b = models.ForeignKey("B")',
+          'javascript': 'const = 1;', 'html': '<html lang="en"><title>A</title><p><b>bold</p></html>'}
 COUNT = {
     'python': 'import sys\ntext, word = sys.argv[1:]\nprint(text.lower().split().count(word.lower()))\n',
     'go': 'package main\n\nimport (\n\t"fmt"\n\t"os"\n\t"strings"\n)\n\nfunc main() {\n\tn := 0\n\tfor _, w := range strings.Fields(os.Args[1]) {\n\t\tif strings.EqualFold(w, os.Args[2]) {\n\t\t\tn++\n\t\t}\n\t}\n\tfmt.Println(n)\n}\n',

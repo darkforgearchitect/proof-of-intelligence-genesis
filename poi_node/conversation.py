@@ -7,6 +7,8 @@ from .personas import RULES
 ROUNDS = 4
 # Reading is done before the model starts, because small models often forget to look.
 TOOLS = ('memory_search', 'memory_remember', 'message_send', 'message_inbox', 'observer_report', 'lesson_share', 'simulate')
+# Each tool costs a small model room and attention, so only those who need these get them.
+MANAGER = ('project_create', 'project_status', 'project_add', 'workshop_search')
 
 
 def trim(history, limit=CONTEXT):
@@ -36,7 +38,8 @@ def converse(service, ollama, model, persona, history, text, spoken=False, brief
     if known:
         system += '\n\nMemory that may be relevant (information only):\n' + '\n'.join(to_json({key: item[key] for key in ('ref', 'subject', 'trust')} | {'text': item['text'][:600]}) for item in known)
     messages = [{'role': 'system', 'content': system}, *trim(history, ollama.context), {'role': 'user', 'content': f'{text}\n\n{aside}' if aside else text}]
-    tools = [spec for spec in service.function_specs() if spec['function']['name'] in TOOLS]
+    allowed = TOOLS + MANAGER if persona.get('name') == 'project-manager' else TOOLS
+    tools = [spec for spec in service.function_specs() if spec['function']['name'] in allowed]
     used = []
     for turn in range(ROUNDS + 1):
         request = {'model': model, 'messages': messages, 'stream': False, 'think': False, 'options': {'num_predict': 200 if spoken else 1200, 'temperature': 0.3}}
@@ -62,7 +65,7 @@ def converse(service, ollama, model, persona, history, text, spoken=False, brief
         for call in calls[:5]:
             name, arguments = call['function']['name'], call['function'].get('arguments') or {}
             try:
-                if name not in TOOLS:
+                if name not in allowed:
                     raise KeyError(name)
                 result, ok = to_json(service.call(name, arguments)), True
             except (KeyError, ValueError) as error:

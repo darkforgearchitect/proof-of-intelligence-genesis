@@ -1,0 +1,18 @@
+name = "task order"
+goal = "Put tasks in an order in which every task comes after the tasks it needs."
+rules = ["Each need is written task:needed, such as test:build.", "When several tasks are possible, take the one that is first in the alphabet.", "When tasks need each other in a circle, print only the word circle."]
+output = "list of text"
+[inputs]
+needs = "list of text"
+[[tests]]
+inputs = { needs = ["test:build", "ship:test", "build:design"] }
+output = ["design", "build", "test", "ship"]
+[[tests]]
+inputs = { needs = ["c:a", "b:a"] }
+output = ["a", "b", "c"]
+[[tests]]
+inputs = { needs = ["a:b", "b:a"] }
+output = ["circle"]
+[[tests]]
+inputs = { needs = [] }
+output = []

@@ -7,11 +7,13 @@ from __future__ import annotations
 import math
 import tempfile
 import tomllib
+from contextlib import contextmanager
 from pathlib import Path
 from .languages import PLACES, fill, run, start
 
 SCALARS = {'integer': int, 'number': (int, float), 'boolean': bool, 'text': str}
 FIELDS = {'name', 'goal', 'languages', 'rules', 'inputs', 'output', 'tests'}
+ARGUMENTS = 30_000  # characters; Windows allows 32,767 for a whole command
 CONTRACT = 'Write a complete program. It is called with {arguments}It reads nothing else, and prints only the result to standard output{output}.'
 
 
@@ -129,11 +131,13 @@ def matches(printed, expected):
         return False
 
 
-def test(language, code, intent, seconds=10):
-    """Build the program and run every test. This starts the program: it has all the rights of the user who runs PoI."""
+@contextmanager
+def started(language, code):
+    """Build a program in a folder of its own. Gives (command, folder, None), or (None, None, why it cannot start)."""
     steps = language.get('run')
     if steps is None:
-        return {'state': 'not run', 'why': f'PoI cannot start {language["title"]} programs'}
+        yield None, None, f'PoI cannot start {language["title"]} programs'
+        return
     with tempfile.TemporaryDirectory(prefix='poi-test-', ignore_cleanup_errors=True) as folder:
         work = Path(folder).resolve()
         file = 'program' + language['extension']
@@ -142,8 +146,16 @@ def test(language, code, intent, seconds=10):
         if 'build' in steps:
             exit_code, output = run([fill(part, values) for part in steps['build']], work, 120)
             if exit_code != 0:
-                return {'state': 'not run', 'why': f'the program could not be built: {output[:1000] or "out of time"}'}
-        command = [fill(part, values) for part in steps['start']]
+                yield None, None, f'the program could not be built: {output[:1000] or "out of time"}'
+                return
+        yield [fill(part, values) for part in steps['start']], work, None
+
+
+def test(language, code, intent, seconds=10):
+    """Build the program and run every test. This starts the program: it has all the rights of the user who runs PoI."""
+    with started(language, code) as (command, work, why):
+        if command is None:
+            return {'state': 'not run', 'why': why}
         failures = []
         for number, case in enumerate(intent['tests'], 1):
             exit_code, printed, errors = start(command + [encode(case['inputs'][name]) for name in intent['inputs']], work, seconds)
@@ -154,3 +166,32 @@ def test(language, code, intent, seconds=10):
             what = f'did not finish within {seconds} s' if exit_code is None else f'printed {printed[:200]!r}' if exit_code == 0 else f'stopped with code {exit_code}: {errors.strip()[-400:]}'
             failures.append({'test': number, 'inputs': case['inputs'], 'expected': case['output'], 'got': what})
     return {'state': 'failed' if failures else 'passed', 'passed': len(intent['tests']) - len(failures), 'total': len(intent['tests']), **({'failures': failures[:5]} if failures else {})}
+
+
+def call(language, code, intent, inputs, seconds=30):
+    """Start the program once on checked inputs and return its output as the intent's type. Same rights as test()."""
+    if not isinstance(inputs, dict) or set(inputs) != set(intent['inputs']):
+        raise IntentError(f'give exactly these inputs: {", ".join(f"{name} ({kind})" for name, kind in intent["inputs"].items()) or "none"}')
+    for name, kind in intent['inputs'].items():
+        _fits(inputs[name], kind, name)
+    with started(language, code) as (command, work, why):
+        if command is None:
+            raise IntentError(why)
+        arguments = [encode(inputs[name]) for name in intent['inputs']]
+        if sum(map(len, arguments)) > ARGUMENTS:
+            raise IntentError(f'the inputs are longer than {ARGUMENTS} characters, which is what Windows can pass to a program')
+        exit_code, printed, errors = start(command + arguments, work, seconds)
+    if exit_code != 0:
+        raise IntentError(f'it did not finish within {seconds} s' if exit_code is None else printed if exit_code == 127 else f'it stopped with code {exit_code}: {errors.strip()[-400:]}')
+    return decode(printed, intent['output'])
+
+
+def decode(printed, kind):
+    """What a program printed, as the type it promised."""
+    if kind.startswith('list of '):
+        return [decode(line, kind[8:]) for line in printed.strip('\n').split('\n')] if printed.strip('\n') else []
+    text = printed.removesuffix('\n')
+    try:
+        return text if kind == 'text' else {'true': True, 'false': False}[text.strip().lower()] if kind == 'boolean' else int(text) if kind == 'integer' else float(text)
+    except (KeyError, ValueError):
+        raise IntentError(f'it printed {text[:200]!r}, which is not {kind}') from None

@@ -115,7 +115,7 @@ class MemoryTests(ServiceCase):
             with self.assertRaises(ValueError):
                 MemoryService(self.root, agent=name)
         reader = self.service(read_only=True)
-        self.assertEqual([spec['name'] for spec in reader.specs()], ['memory_search', 'memory_recall', 'lounge_read', 'language_guide', 'observer_report'])
+        self.assertEqual([spec['name'] for spec in reader.specs()], ['memory_search', 'memory_recall', 'lounge_read', 'language_guide', 'workshop_search', 'workshop_get', 'project_status', 'observer_report'])
         with self.assertRaises(KeyError):
             reader.call('memory_remember', {'subject': 's', 'text': 't'})
 
@@ -298,7 +298,7 @@ class McpTests(ServiceCase):
         start, tools, saved, pong = self.exchange(self.request(1, 'initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'x', 'version': '1'}}),
                                                  {'jsonrpc': '2.0', 'method': 'notifications/initialized'}, self.request(2, 'tools/list'), self.request('c', 'tools/call', call), self.request(4, 'ping'))
         self.assertEqual((start['result']['protocolVersion'], pong['result']), ('2025-06-18', {}))
-        self.assertEqual(len(tools['result']['tools']), 10)
+        self.assertEqual(len(tools['result']['tools']), 17)
         self.assertNotIn('resultType', tools['result'])
         self.assertEqual((saved['id'], json.loads(saved['result']['content'][0]['text'])['trust']), ('c', 'unverified'))
         self.assertEqual(self.service().recall('größe')['notes'][0]['text'], '量子 ok')
@@ -332,7 +332,7 @@ class McpTests(ServiceCase):
     def test_as_a_process(self):
         done = subprocess.run([sys.executable, '-m', 'poi_node.memory_cli', '--state', str(self.root/'new'), 'serve', '--read-only'], input=json.dumps(self.request(1, 'tools/list')).encode() + b'\n',
                               capture_output=True, timeout=30, cwd=Path(__file__).parent.parent)
-        self.assertEqual((done.returncode, done.stderr, len(json.loads(done.stdout)['result']['tools'])), (0, b'', 5))
+        self.assertEqual((done.returncode, done.stderr, len(json.loads(done.stdout)['result']['tools'])), (0, b'', 8))
 
 
 class CommandTests(ServiceCase):

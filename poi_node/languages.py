@@ -23,6 +23,7 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parent/'language_data'
 CHECKER = Path(__file__).resolve().parent/'source_check.py'
 RUBY_CHECKER = CHECKER.with_suffix('.rb')
+OWN = 'poi-own-modules.txt'  # tells PoI's Python checker which imports are files of the same project
 UNABLE = 75  # exit code of PoI's own checkers when a library they need does not start
 NAME = re.compile(r'[a-z0-9][a-z0-9+#._-]{0,39}')
 CODE_LIMIT = 100_000  # characters
@@ -115,8 +116,8 @@ class Languages:
         if self.db.execute('DELETE FROM languages WHERE name=?', (name.lower(),)).rowcount != 1:
             raise ValueError(f'{name!r} is not a language you added')
 
-    def check(self, wanted, code, seconds=SECONDS):
-        """Compile or analyse code. `state` is passed, failed or not checked."""
+    def check(self, wanted, code, seconds=SECONDS, own=()):
+        """Compile or analyse code. `state` is passed, failed or not checked. `own` names modules of the same project, which are not looked into."""
         language = self.get(wanted)
         if not code.strip() or len(code) > CODE_LIMIT:
             raise ValueError(f'code must be 1 to {CODE_LIMIT} characters')
@@ -124,23 +125,23 @@ class Languages:
         if check is None:
             how = f' Install: {language["install"]}' if language['checks'] and language['install'] else ''
             return {'language': language['name'], 'state': 'not checked', 'why': f'no compiler or checker for {language["title"]} is installed.{how}'}
-        key = hashlib.sha256(json.dumps([check, _tool_identity(check), code]).encode('utf-8')).hexdigest()
+        key = hashlib.sha256(json.dumps([check, _tool_identity(check), code, *([sorted(own)] if own else [])]).encode('utf-8')).hexdigest()
         now = int(time.time())
         if known := self.db.execute('SELECT result FROM checked WHERE key=? AND at>?', (key, now - REMEMBERED)).fetchone():
             return {**json.loads(known[0]), 'seconds': 0, 'reused': True}
-        result = self._compile(language, check, code, seconds)
+        result = self._compile(language, check, code, seconds, own)
         if result['state'] != 'not checked' and 'is installed here' not in result.get('output', ''):  # that can change at any time
             self.db.execute('INSERT OR REPLACE INTO checked VALUES(?,?,?)', (key, json.dumps(result), now))
             self.db.execute('DELETE FROM checked WHERE at<=?', (now - REMEMBERED,))
         return result
 
     @staticmethod
-    def _compile(language, check, code, seconds):
+    def _compile(language, check, code, seconds, own=()):
         started = time.monotonic()
         with tempfile.TemporaryDirectory(prefix='poi-check-', ignore_cleanup_errors=True) as folder:
             work = Path(folder).resolve()
             file = check.get('source') or 'program' + language['extension']
-            for name, text in {**check.get('files', {}), file: code}.items():
+            for name, text in {**check.get('files', {}), **({OWN: '\n'.join(own)} if own else {}), file: code}.items():
                 (work/name).parent.mkdir(parents=True, exist_ok=True)
                 (work/name).write_text(text, 'utf-8', newline='\n')
             values = {**PLACES, '{file}': file}

@@ -390,5 +390,46 @@
     ],
     "install": "python -m pip install django",
     "docs": "https://docs.djangoproject.com/"
+  },
+  {
+    "name": "javascript",
+    "title": "JavaScript",
+    "aliases": ["js", "nodejs", "node.js", "ecmascript"],
+    "extension": ".js",
+    "use": "Interactive web pages, and programs and servers with Node.js",
+    "guide": [
+      "Program arguments start at process.argv[2].",
+      "Put text from people or servers into a page with textContent, never innerHTML.",
+      "Use const and let, === and !==, and await every promise.",
+      "Check response.ok after fetch: an error status does not throw.",
+      "Pass arguments to execFile as a list; never build a shell command."
+    ],
+    "example": "example.js",
+    "checks": [
+      {"tool": "node", "steps": [["node", "--check", "{file}"]], "proves": "syntax only; names and types are not looked up"}
+    ],
+    "run": {"start": ["node", "{file}"]},
+    "install": "winget install -e --id OpenJS.NodeJS.LTS",
+    "docs": "https://developer.mozilla.org/docs/Web/JavaScript"
+  },
+  {
+    "name": "html",
+    "title": "HTML",
+    "aliases": ["html5", "web page"],
+    "extension": ".html",
+    "use": "Web pages, with their style and script in one file",
+    "guide": [
+      "Give html a lang, the head a title and a viewport, and every img an alt.",
+      "Every input, select and textarea needs a label; every button needs a text or aria-label.",
+      "Use button for actions and a for links, so that the keyboard works.",
+      "Put text from people into the page with textContent, never innerHTML.",
+      "Load nothing from other servers unless it is asked for."
+    ],
+    "example": "example.html",
+    "checks": [
+      {"tool": "PoI page check", "steps": [["{python}", "-P", "{checker}", "html", "{file}"]], "proves": "closed elements, unique ids, and names for images, fields and buttons; scripts and appearance are not checked"}
+    ],
+    "install": "Nothing to install: the check comes with PoI",
+    "docs": "https://developer.mozilla.org/docs/Web/HTML"
   }
 ]

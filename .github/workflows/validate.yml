@@ -88,7 +88,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/tfq"
           "$RUNNER_TEMP/tfq/bin/python" -m pip install -e ".[tfq]"
           echo "POI_TFQ_PYTHON=$RUNNER_TEMP/tfq/bin/python" >> "$GITHUB_ENV"
-      - run: python -m unittest tests.test_simulation -v
+      - run: python -m unittest tests.test_simulation tests.test_workshop -v
       - name: Workflow in Windows PowerShell 5.1
         if: runner.os == 'Windows' && !cancelled()
         shell: powershell

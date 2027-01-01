@@ -70,8 +70,16 @@ RULES['django'] = [('unescaped HTML', 'high', r'\bmark_safe\s*\(\s*(?!["\'][^"\'
                    ('any host accepted', 'medium', r'\bALLOWED_HOSTS\s*=\s*\[\s*["\']\*["\']', 'Name your own hosts.'),
                    ('secret in code', 'high', r'\bSECRET_KEY\s*=\s*["\'][^"\'\n]{8,}["\']', 'Read it from the environment, and replace it if it was ever shared.'),
                    ('every field accepted', 'medium', r'\bfields\s*=\s*["\']__all__["\']', 'Name the fields: new ones would be editable without anyone noticing.')]
+RULES['javascript'] = [('text shown as HTML', 'high', r'''\.(?:inner|outer)HTML\s*\+?=(?!=)(?!\s*["'`][^"'`$]*["'`]\s*[;\n}])|\.insertAdjacentHTML\s*\(|\bdocument\.write(?:ln)?\s*\(''', 'Use textContent, or make elements with createElement.'),
+                       ('eval of changing text', 'high', r'''(?<![\w.$])(?:eval|Function)\s*\(|\bset(?:Timeout|Interval)\s*\(\s*["'`]''', 'Use JSON.parse for data, and pass functions to timers.'),
+                       ('shell command', 'high', r'''(?:\bchild_process\.|(?<![\w.)]))exec(?:Sync)?\s*\(\s*(?:`[^`]*\$\{|["'][^"'\n]*["']\s*\+)|\bshell:\s*true''', 'Use execFile and pass each argument separately.'),
+                       ('SQL built from text', 'high', rf'[`"\']{SQL}[^`;]*(?:\$\{{|["\']\s*\+)', 'Use bound parameters.'),
+                       ('certificate check off', 'high', r'\brejectUnauthorized:\s*false|NODE_TLS_REJECT_UNAUTHORIZED', 'Remove it, and trust the right certificate instead.'),
+                       ('message to any site', 'medium', r'''\.postMessage\s*\([^;]*,\s*["']\*["']''', 'Name the origin that may read it.')]
+RULES['html'] = [*RULES['javascript'],
+                 ('script from another server', 'medium', r'''<script\b(?![^>]*\bintegrity=)[^>]*\bsrc\s*=\s*["']?(?:https?:)?//''', 'Keep a copy with your page, or add integrity and crossorigin.')]
 PYTHON = {'python', 'cirq', 'qiskit', 'django'}
-LINE_COMMENT = {'ruby': '#', 'rails': '#', 'django': '#', 'python': '#', 'cirq': '#', 'qiskit': '#', 'vyper': '#', 'asm': '#', 'nasm': ';', 'wasm': ';;', 'postgresql': '--'}
+LINE_COMMENT = {'html': '<!--', 'ruby': '#', 'rails': '#', 'django': '#', 'python': '#', 'cirq': '#', 'qiskit': '#', 'vyper': '#', 'asm': '#', 'nasm': ';', 'wasm': ';;', 'postgresql': '--'}
 HAZARDS = {'eval': 'high', 'exec': 'high'}
 
 

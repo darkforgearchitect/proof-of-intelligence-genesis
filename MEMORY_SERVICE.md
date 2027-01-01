@@ -41,10 +41,14 @@ python examples/ollama_memory_chat.py --model qwen3:1.7b "What database did we c
 | `language_guide` | Gives rules, an example and lessons for a programming language |
 | `code_check` | [Checks code](AI_CODING.md#what-one-check-covers) with this computer's compilers; off unless you add `serve --allow-code-check` |
 | `simulate` | [Runs a checked simulation](SIMULATION.md) and saves the result as a note; off unless you add `serve --allow-simulation` |
+| `workshop_search`, `workshop_get`, `workshop_publish` | Finds, reads and saves [what already works](WORKSHOP.md): algorithms, tools, gates, agents, workflows, frameworks and artifacts |
+| `project_create`, `project_status`, `project_add`, `project_update` | Works on [projects](WORKSHOP.md#projects) with tasks and quality gates |
+| `tool_run` | Runs a built-in or accepted program of the workshop; off unless you add `serve --allow-tools` |
+| `workspace_files`, `workspace_read`, `workspace_write` | Uses [folders you opened](WORKSHOP.md#limits-of-a-workspace); off unless you add `serve --allow-workspaces` |
 | `observer_report` | Lists what needs a person |
 | `memory_add_image`, `memory_add_audio` | Reads a file into notes; off unless you [turn it on](VISION_AND_SPEECH.md#files) |
 
-**No tool can sign, review, change or delete anything.** Every result carries a trust level:
+**No tool can sign, review or delete anything, or change what is saved in memory.** `workspace_write` can replace files in a folder you opened, and keeps the old version. Every memory result carries a trust level:
 
 | Trust | Meaning |
 |---|---|

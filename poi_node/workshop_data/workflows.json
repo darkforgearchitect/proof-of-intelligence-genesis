@@ -1,0 +1,89 @@
+{
+  "full-stack-app": {
+    "title": "Full-stack application",
+    "summary": "From a goal to a working application with database, service, page, tests and guide",
+    "steps": [
+      {"title": "Requirements", "agent": "project-manager", "task": "List what the application must do as numbered requirements that a test can check, what is left out, and the open questions for the owner.", "gates": ["result"]},
+      {"title": "Architecture", "agent": "software-architect", "task": "Describe the data, the service's routes with request and response, the page, what can go wrong, and who may do what. Name every file to write.", "needs": [1], "gates": ["result"]},
+      {"title": "Database", "agent": "database-engineer", "task": "Write the module that creates the tables and gives functions to read and change them. Every value is passed as a parameter.", "needs": [2], "gates": ["compiles", "secure"], "part": "data", "language": "python", "file": "data.py"},
+      {"title": "Service", "agent": "backend-developer", "task": "Write the service with the routes of the architecture. It listens on 127.0.0.1, checks every input, and answers in JSON.", "needs": [2, 3], "gates": ["compiles", "secure"], "part": "api", "language": "python", "file": "service.py"},
+      {"title": "Page", "agent": "frontend-developer", "task": "Write the page that uses the routes of the architecture. It shows loading, empty and error states, and works with the keyboard.", "needs": [2], "gates": ["compiles", "secure"], "part": "ui", "language": "html", "file": "static/index.html"},
+      {"title": "Tests", "agent": "test-engineer", "task": "Write automated tests for every numbered requirement, with wrong input and the error cases.", "needs": [1, 3, 4], "gates": ["compiles"], "part": "tests", "language": "python", "file": "tests/test_service.py"},
+      {"title": "Security review", "agent": "security-researcher", "task": "Look for missing permission checks, unchecked input, secrets in code and data shown as HTML. Give each finding its cause and fix.", "needs": [3, 4, 5], "gates": ["result"]},
+      {"title": "Code review", "agent": "code-reviewer", "task": "Compare the code with the requirements. List what is missing or wrong, most serious first.", "needs": [3, 4, 5, 6], "gates": ["result"]},
+      {"title": "Guide and release", "agent": "release-engineer", "task": "Write the steps to install, start, test, back up and undo the application on Windows 11 in PowerShell.", "needs": [7, 8], "gates": ["result"]}
+    ]
+  },
+  "feature": {
+    "title": "New feature",
+    "summary": "One change to existing software, with its test first",
+    "steps": [
+      {"title": "Plan", "agent": "software-architect", "task": "Say what changes for the user, which files change, and what could break.", "gates": ["result"]},
+      {"title": "Failing test", "agent": "test-engineer", "task": "Write a test that fails now and passes once the feature works.", "needs": [1], "gates": ["compiles"], "part": "tests", "language": "python"},
+      {"title": "Implementation", "agent": "developer", "task": "Write the change.", "needs": [1, 2], "gates": ["compiles", "secure"], "part": "code", "language": "python"},
+      {"title": "Review", "agent": "code-reviewer", "task": "Compare the change with the plan and the test. List what is missing or wrong, most serious first.", "needs": [3], "gates": ["result"]},
+      {"title": "Guide", "agent": "technical-writer", "task": "Write the part of the guide that tells a user about the change.", "needs": [3], "gates": ["result"]}
+    ]
+  },
+  "bug-fix": {
+    "title": "Bug fix",
+    "summary": "Find the cause, prove it with a test, then correct it",
+    "steps": [
+      {"title": "Root cause", "agent": "engineer", "task": "Give the steps that show the bug, the cause, and the evidence for it. Say so when it is not proven yet.", "gates": ["result"]},
+      {"title": "Failing test", "agent": "test-engineer", "task": "Write a test that fails because of this bug.", "needs": [1], "gates": ["compiles"], "part": "tests", "language": "python"},
+      {"title": "Fix", "agent": "developer", "task": "Correct the cause, not the symptom.", "needs": [1, 2], "gates": ["compiles", "secure"], "part": "code", "language": "python"},
+      {"title": "Review", "agent": "code-reviewer", "task": "Check that the fix removes the cause and breaks nothing else.", "needs": [3], "gates": ["result"]}
+    ]
+  },
+  "algorithm": {
+    "title": "Tested algorithm",
+    "summary": "One program with exact tests, ready to be hosted for every agent",
+    "steps": [
+      {"title": "Method", "agent": "engineer", "task": "Compare the known methods, choose one, and give its cost in time and memory and its edge cases.", "gates": ["result"]},
+      {"title": "Program", "agent": "developer", "task": "Write the program. Give this task the tests of a PoI Intent, so that they can be run.", "needs": [1], "gates": ["compiles", "tests", "secure"], "part": "code", "language": "python"},
+      {"title": "Review", "agent": "code-reviewer", "task": "Look for inputs that the tests do not cover.", "needs": [2], "gates": ["result"]}
+    ]
+  },
+  "security-review": {
+    "title": "Security review of your own software",
+    "summary": "Scope first, then leads, proof in a private lab, and fixes",
+    "steps": [
+      {"title": "Scope", "agent": "security-researcher", "task": "Name what is reviewed, who owns it, and the written permission or bounty scope for anything that is live. Without one, stay with local copies.", "gates": ["result", "owner"]},
+      {"title": "Threat model", "agent": "software-architect", "task": "List what is worth protecting, who could attack it, and every way in.", "needs": [1], "gates": ["result"]},
+      {"title": "Leads", "agent": "security-researcher", "task": "List possible weaknesses with the place in the code, the cause and how to prove each one in a private lab.", "needs": [2], "gates": ["result"]},
+      {"title": "Fixes", "agent": "developer", "task": "Write the correction for the most serious proven weakness.", "needs": [3], "gates": ["compiles", "secure"], "part": "code", "language": "python"},
+      {"title": "Report", "agent": "technical-writer", "task": "Write the report: scope, each finding with evidence and fix, and what was not checked.", "needs": [3, 4], "gates": ["result", "owner"]}
+    ]
+  },
+  "quantum-experiment": {
+    "title": "Quantum experiment in simulation",
+    "summary": "A question, a circuit, an independent check, and what the result does not show",
+    "steps": [
+      {"title": "Question", "agent": "quantum-researcher", "task": "State the question, the known answer for a small case, and what result would settle it.", "gates": ["result"]},
+      {"title": "Circuit", "agent": "developer", "task": "Write the circuit with Cirq and compare its result with an independent calculation in the same program.", "needs": [1], "gates": ["compiles"], "part": "code", "language": "cirq"},
+      {"title": "Reading of the result", "agent": "quantum-researcher", "task": "Say what was simulated, how far it agrees with the check, and what it does not show about a real device.", "needs": [2], "gates": ["result"]}
+    ]
+  },
+  "new-agent": {
+    "title": "New agent",
+    "summary": "Design an agent, try it, and let the owner take it into the team",
+    "steps": [
+      {"title": "Role", "agent": "agent-designer", "task": "Describe the one job of the agent, what it must not do, and three questions that show whether it does its job.", "gates": ["result"]},
+      {"title": "Instructions", "agent": "agent-designer", "task": "Write the instructions of the agent in at most 1500 characters, addressed to it as You.", "needs": [1], "gates": ["result"]},
+      {"title": "Review", "agent": "code-reviewer", "task": "Look for instructions that are unclear, contradict each other, or ask for permissions.", "needs": [2], "gates": ["result", "owner"]}
+    ]
+  },
+  "poi-change": {
+    "title": "Change to PoI itself",
+    "summary": "How this project changes its own code, following its AGENTS.md",
+    "steps": [
+      {"title": "Plan", "agent": "software-architect", "task": "Say what changes, in which module, and why the standard library is enough or not. Keep to the boundaries in AGENTS.md: nothing a model writes approves itself.", "gates": ["result"]},
+      {"title": "Failing test", "agent": "test-engineer", "task": "Write a unittest that fails without the change, needs no optional package, and closes every file and database, because Windows locks open files.", "needs": [1], "gates": ["compiles"], "part": "tests", "language": "python"},
+      {"title": "Implementation", "agent": "developer", "task": "Write the change in the style of the module: standard library, single quotes, short docstrings that say why, errors that say how to correct them.", "needs": [1, 2], "gates": ["compiles", "secure"], "part": "code", "language": "python"},
+      {"title": "Security review", "agent": "security-researcher", "task": "Check that no tool can approve, sign or promote, that data never becomes a command, and that no path leaves its folder.", "needs": [3], "gates": ["result"]},
+      {"title": "Code review", "agent": "code-reviewer", "task": "Compare the change with the plan, the test and AGENTS.md.", "needs": [3], "gates": ["result"]},
+      {"title": "Guide", "agent": "technical-writer", "task": "Update the guide of the part that changed, and say what was tried and what was not.", "needs": [3], "gates": ["result"]},
+      {"title": "Windows check", "agent": "release-engineer", "task": "List the commands that the owner runs on Windows 11, with the result that each should show: the unit tests and scripts\\windows_check.ps1.", "needs": [4, 5, 6], "gates": ["result", "owner"]}
+    ]
+  }
+}

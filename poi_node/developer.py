@@ -36,7 +36,7 @@ def lessons_about(service, title, question, limit=2):
     return [item for item in found if item['subject'].startswith(LESSON.format(title, ''))][:limit]
 
 
-def develop(service, languages, ollama, model, task, wanted=None, intent=None, transcript=(), instructions='', run_tests=False, attempts=ATTEMPTS, scanners=True, rules=''):
+def develop(service, languages, ollama, model, task, wanted=None, intent=None, transcript=(), instructions='', run_tests=False, attempts=ATTEMPTS, scanners=True, rules='', own=()):
     """Return {'reply','language','code','report','attempts','lessons'}. `language` is None when no code was written."""
     if not task.strip() or len(task) > 8000:
         raise ValueError('the task must be 1 to 8000 characters')
@@ -77,10 +77,10 @@ def develop(service, languages, ollama, model, task, wanted=None, intent=None, t
             problem = 'The answer was cut off because it was too long. Write a shorter program.'
             report = {'language': language['name'], 'verdict': 'failed', 'meaning': problem, 'compile': {'state': 'not checked', 'why': problem}, 'security': {'findings': [], 'scanners': []}, 'not_checked': []}
         else:
-            report = verify(languages, language['name'], code, intent, run_tests, scanners)
+            report = verify(languages, language['name'], code, intent, run_tests, scanners, own)
             fixed, slips = repair(language['name'], code) if report['compile']['state'] == 'failed' else (code, [])
             if slips:
-                report = {**verify(languages, language['name'], fixed, intent, run_tests, scanners), 'repaired': slips}
+                report = {**verify(languages, language['name'], fixed, intent, run_tests, scanners, own), 'repaired': slips}
                 text = f'```{language["name"]}\n{fixed}\n```\n\nPoI corrected this before the last check: {"; ".join(slips)}.'
                 code = fixed
             problem = problems(report)
