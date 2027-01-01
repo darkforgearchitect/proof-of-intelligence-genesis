@@ -1,0 +1,142 @@
+"""PoI Intent: a small language that says what a program must do, for a model to write in any language.
+
+An intent file is TOML with a goal, typed inputs and output, rules and tests. The same tests judge
+every implementation, whichever language it is in. See AI_CODING.md.
+"""
+from __future__ import annotations
+import math
+import tempfile
+import tomllib
+from pathlib import Path
+from .languages import PLACES, fill, run, start
+
+SCALARS = {'integer': int, 'number': (int, float), 'boolean': bool, 'text': str}
+FIELDS = {'name', 'goal', 'languages', 'rules', 'inputs', 'output', 'tests'}
+CONTRACT = ('Write a complete program. It receives {inputs} as command-line arguments in that order, reads nothing else, and prints only the result to standard output. '
+            'A boolean is written true or false. A list is one argument with one item per line, or an empty argument when it is empty; print a list with one item per line.')
+
+
+class IntentError(ValueError):
+    """The intent file is not usable."""
+
+
+def load(path):
+    try:
+        return parse(Path(path).read_text('utf-8-sig'))
+    except UnicodeDecodeError as error:
+        raise IntentError(f'{path} is not UTF-8 text') from error
+
+
+def parse(text):
+    """Return a checked intent. Every type and test is verified before a model sees it."""
+    try:
+        intent = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise IntentError(f'not valid TOML: {error}') from error
+    if unknown := sorted(set(intent) - FIELDS):
+        raise IntentError(f'unknown field: {", ".join(unknown)}. Fields: {", ".join(sorted(FIELDS))}')
+    for field, limit in (('name', 60), ('goal', 2000)):
+        if not isinstance(intent.get(field), str) or not 0 < len(intent[field].strip()) <= limit:
+            raise IntentError(f'{field} must be text of 1 to {limit} characters')
+    for field in ('languages', 'rules'):
+        if not isinstance(intent.setdefault(field, []), list) or not all(isinstance(item, str) and item.strip() for item in intent[field]):
+            raise IntentError(f'{field} must be a list of texts')
+    inputs, tests = intent.setdefault('inputs', {}), intent.setdefault('tests', [])
+    if not isinstance(inputs, dict) or not isinstance(tests, list) or not all(isinstance(test, dict) for test in tests):
+        raise IntentError('inputs must be a table, and tests must be [[tests]] tables')
+    for name, kind in inputs.items():
+        _kind(kind, f'input {name}')
+    if tests and 'output' not in intent:
+        raise IntentError('tests need an output type')
+    if 'output' in intent:
+        _kind(intent['output'], 'output')
+    for number, test in enumerate(tests, 1):
+        if set(test) != {'inputs', 'output'} or not isinstance(test['inputs'], dict) or set(test['inputs']) != set(inputs):
+            raise IntentError(f'test {number} needs an output and exactly these inputs: {", ".join(inputs) or "none"}')
+        for name, kind in inputs.items():
+            _fits(test['inputs'][name], kind, f'test {number}, input {name}')
+        _fits(test['output'], intent['output'], f'test {number}, output')
+    return intent
+
+
+def _kind(kind, where):
+    if not isinstance(kind, str) or kind.removeprefix('list of ') not in SCALARS:
+        raise IntentError(f'{where} must be integer, number, boolean, text, or "list of" one of these')
+
+
+def _fits(value, kind, where):
+    if kind.startswith('list of '):
+        if not isinstance(value, list):
+            raise IntentError(f'{where} must be a list')
+        for item in value:
+            _fits(item, kind[8:], where)
+            if isinstance(item, str) and (not item or '\n' in item):
+                raise IntentError(f'{where}: a text in a list must have characters and no line break')
+        return
+    if not isinstance(value, SCALARS[kind]) or isinstance(value, bool) and kind != 'boolean' or isinstance(value, float) and not math.isfinite(value):
+        raise IntentError(f'{where} must be {kind}')
+    if isinstance(value, str) and ('\0' in value or '\r' in value):
+        raise IntentError(f'{where} holds a character that cannot be passed to a program')
+
+
+def describe(intent, runnable):
+    """The intent as a request to a model. `runnable` adds how the program will be called."""
+    lines = [f'Program: {intent["name"]}', f'Goal: {intent["goal"].strip()}']
+    if intent['inputs']:
+        lines.append('Inputs: ' + ', '.join(f'{name} ({kind})' for name, kind in intent['inputs'].items()))
+    if 'output' in intent:
+        lines.append(f'Output: {intent["output"]}')
+        if runnable:
+            lines.append(CONTRACT.format(inputs=', '.join(intent['inputs']) or 'nothing'))
+    lines += ['Rules:', *(f'- {rule}' for rule in intent['rules'])] if intent['rules'] else []
+    if intent['tests']:
+        lines += ['Examples it must satisfy:', *(f'- {", ".join(f"{name} = {value!r}" for name, value in test["inputs"].items())} gives {test["output"]!r}' for test in intent['tests'][:8])]
+    return '\n'.join(lines)
+
+
+def encode(value):
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    return '\n'.join(encode(item) for item in value) if isinstance(value, list) else str(value)
+
+
+def matches(printed, expected):
+    """Compare what a program printed with the expected value, by type."""
+    if isinstance(expected, list):
+        lines = printed.strip('\n').split('\n') if printed.strip('\n') else []
+        return len(lines) == len(expected) and all(map(matches, lines, expected))
+    if isinstance(expected, str):
+        return printed.removesuffix('\n') == expected
+    if isinstance(expected, bool):
+        return printed.strip().lower() == encode(expected)
+    try:
+        return math.isclose(float(printed), expected, rel_tol=1e-9, abs_tol=1e-12) if isinstance(expected, float) else float(printed) == expected if '.' in printed else int(printed) == expected
+    except ValueError:
+        return False
+
+
+def test(language, code, intent, seconds=10):
+    """Build the program and run every test. This starts the program: it has all the rights of the user who runs PoI."""
+    steps = language.get('run')
+    if steps is None:
+        return {'state': 'not run', 'why': f'PoI cannot start {language["title"]} programs'}
+    with tempfile.TemporaryDirectory(prefix='poi-test-', ignore_cleanup_errors=True) as folder:
+        work = Path(folder).resolve()
+        file = 'program' + language['extension']
+        (work/file).write_text(code, 'utf-8', newline='\n')
+        values = {**PLACES, '{file}': file, '{program}': str(work/'program.exe')}
+        if 'build' in steps:
+            exit_code, output = run([fill(part, values) for part in steps['build']], work, 120)
+            if exit_code != 0:
+                return {'state': 'not run', 'why': f'the program could not be built: {output[:1000] or "out of time"}'}
+        command = [fill(part, values) for part in steps['start']]
+        failures = []
+        for number, case in enumerate(intent['tests'], 1):
+            exit_code, printed, errors = start(command + [encode(case['inputs'][name]) for name in intent['inputs']], work, seconds)
+            if exit_code == 127 and 'is not installed' in printed:
+                return {'state': 'not run', 'why': printed}
+            if exit_code == 0 and matches(printed, case['output']):
+                continue
+            what = f'did not finish within {seconds} s' if exit_code is None else f'printed {printed[:200]!r}' if exit_code == 0 else f'stopped with code {exit_code}: {errors.strip()[-400:]}'
+            failures.append({'test': number, 'inputs': case['inputs'], 'expected': case['output'], 'got': what})
+    return {'state': 'failed' if failures else 'passed', 'passed': len(intent['tests']) - len(failures), 'total': len(intent['tests']), **({'failures': failures[:5]} if failures else {})}

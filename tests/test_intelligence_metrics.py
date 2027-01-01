@@ -1,7 +1,7 @@
 import sqlite3,unittest
 from poi_node.intelligence_metrics import add,report
 class MetricsTests(unittest.TestCase):
- def setUp(self):self.c=sqlite3.connect(':memory:')
+ def setUp(self):self.c=sqlite3.connect(':memory:');self.addCleanup(self.c.close)
  def entry(self,domain,i,score=0.8,contamination='cleared'):
   add(self.c,entry_id=str(i),agent_id='genesis',domain=domain,benchmark_id='test-'+domain,benchmark_version='v1',split='held_out',score=score,sample_count=30,evidence_hash=format(i,'064x'),reviewer_id='human',contamination_status=contamination)
  def test_domain_coverage(self):

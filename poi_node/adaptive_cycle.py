@@ -25,8 +25,10 @@ class AdaptiveLearningCycle:
         proposal=self.cycle.planner.propose(agent,domain,f'Investigate regression from {baseline} to {candidate}; retest on held-out benchmarks','benchmark')
         self.cycle.journal.publish(f'regression-{recovery["proposal_id"]}-{agent}-{domain}',agent,'regression-supervisor','regression',{'baseline':baseline,'candidate':candidate,'proposal_id':recovery['proposal_id']})
         return {'recovery':recovery,'proposal':proposal,'historical_knowledge':historical}
-    def queue_reviewed_experiment(self,proposal,authenticated_owner=False):
-        # Production caller must authenticate owner and bind approval to exact proposal digest.
+    def queue_reviewed_experiment(self,proposal,authenticated_owner=False,approval_id=None):
+        """With governance enabled, needs an owner approval signed over experiment_digest(proposal)."""
+        if self.cycle.governance is not None:
+            return self.cycle.governance.queue_experiment(self.cycle.planner,proposal,approval_id)
         if authenticated_owner is not True:raise PermissionError('authenticated owner approval required')
         return self.cycle.planner.approve_and_queue(proposal,owner_approved=True)
     def preserve_reviewed_improvement(self,working_id,reviewer,evidence_ref,authenticated_owner=False):

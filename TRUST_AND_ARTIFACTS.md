@@ -1,6 +1,6 @@
 # PoI Trust and Artifact Preservation
 
-Install optional crypto dependency: `python -m pip install 'cryptography>=42,<47'`.
+Install optional crypto dependency: `python -m pip install -e '.[trust]'`.
 
 ## Signed independent checkpoint
 
@@ -19,12 +19,12 @@ with ForgedMemoryLedger('poi-ledger.db') as ledger:
 Path('checkpoint-public.json').write_text(json.dumps(checkpoint,indent=2))
 ```
 
-Publish `checkpoint-public.json` to an **independently administered** immutable/versioned destination, and independently pin the evaluator public key. This module produces signed checkpoints; it does **not** automatically publish or anchor them externally. Checkpoint verification establishes signature and ledger-head agreement, not truth of claims. `EvaluatorRegistry` binds labels to public keys only after a trusted administrator enrolls them. Labels alone do not authenticate humans; protect key custody and enrollment access.
+Publish `checkpoint-public.json` to an **independently administered** immutable/versioned destination, and independently pin the evaluator public key. This module produces signed checkpoints; it does **not** automatically publish or anchor them externally. `EvaluatorRegistry.verify` checks the signature and `checkpoint_matches_ledger` checks that the signed history is still intact; neither establishes truth of claims. `EvaluatorRegistry` binds labels to public keys only after a trusted administrator enrolls them. Labels alone do not authenticate humans; protect key custody and enrollment access.
 
 ## Private artifact vault
 
-`ArtifactVault('/secure/outside-repository/artifacts').preserve('/path/to/evidence')` copies bytes into a restricted, content-addressed local directory and returns SHA-256/size metadata. It does **not** encrypt at rest. Use OS disk encryption and restricted access; back up the vault separately. Never upload sensitive research artifacts or keys to GitHub. Public commits may contain only non-sensitive hashes and approved redacted descriptions.
+`ArtifactVault('/secure/outside-repository/artifacts').preserve('/path/to/evidence')` copies bytes into a restricted, content-addressed local directory and returns SHA-256/size metadata. It does **not** encrypt at rest. Use OS disk encryption and restricted access; [BACKUP.md](BACKUP.md) covers encrypted backups of the vault and databases. Never upload sensitive research artifacts or keys to GitHub. Public commits may contain only non-sensitive hashes and approved redacted descriptions.
 
 ## Limitations
 
-Key rotation, revocation, hardware-backed signing, trusted timestamping, automatic remote anchoring, encryption at rest, retention policy and independent evaluator onboarding are not yet implemented. Restrict database and signing-key filesystem access. Do not treat an evaluator name or citation as independently verified evidence.
+Hardware-backed signing, trusted timestamping, automatic remote anchoring, encryption at rest, retention policy and independent evaluator onboarding are not yet implemented. Restrict database and signing-key filesystem access. Do not treat an evaluator name or citation as independently verified evidence.

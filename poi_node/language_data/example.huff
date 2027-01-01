@@ -1,0 +1,8 @@
+#define macro MAIN() = takes(0) returns(0) {
+    // Return the one 32-byte word that was sent; revert on any other length.
+    0x20 calldatasize eq valid jumpi
+    0x00 0x00 revert
+    valid:
+    0x20 0x00 0x00 calldatacopy
+    0x20 0x00 return
+}

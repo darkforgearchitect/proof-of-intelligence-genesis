@@ -1,0 +1,326 @@
+[
+  {
+    "name": "rust",
+    "title": "Rust",
+    "aliases": ["rs"],
+    "extension": ".rs",
+    "use": "Fast, memory-safe programs, services and command-line tools",
+    "guide": [
+      "Use only the standard library: one file is checked, without outside crates.",
+      "Return Result and use ? for errors; keep unwrap for tests.",
+      "Borrow with & instead of cloning, and end a borrow before changing the value it came from."
+    ],
+    "example": "example.rs",
+    "checks": [
+      {"tool": "rustc", "steps": [["rustc", "--edition", "2021", "--crate-type", "lib", "--emit", "metadata", "-A", "dead_code", "-o", "{out}", "{file}"]], "proves": "types, borrowing and lifetimes"}
+    ],
+    "run": {"build": ["rustc", "--edition", "2021", "-O", "-o", "{program}", "{file}"], "start": ["{program}"]},
+    "install": "winget install -e --id Rustlang.Rustup",
+    "docs": "https://doc.rust-lang.org/book/"
+  },
+  {
+    "name": "python",
+    "title": "Python",
+    "aliases": ["py"],
+    "extension": ".py",
+    "use": "Scripts, automation, data work and AI tools",
+    "guide": [
+      "Close files, processes and database connections with a with block.",
+      "Never use a list or dict as a default argument.",
+      "Pass user data to SQL and commands as parameters, never by joining strings."
+    ],
+    "example": "example.py",
+    "checks": [
+      {"tool": "python", "steps": [["{python}", "-P", "{checker}", "python", "{file}"]], "proves": "syntax, and that imported modules and standard-library names and arguments exist"}
+    ],
+    "run": {"start": ["{python}", "{file}"]},
+    "install": "winget install -e --id Python.Python.3.13",
+    "docs": "https://docs.python.org/3/"
+  },
+  {
+    "name": "go",
+    "title": "Go",
+    "aliases": ["golang"],
+    "extension": ".go",
+    "use": "Network services and tools that build to one file",
+    "guide": [
+      "An unused import or variable is an error.",
+      "Check every returned error, and add context with fmt.Errorf and %w.",
+      "Use only the standard library: one file is checked, without outside modules."
+    ],
+    "example": "example.go",
+    "checks": [
+      {"tool": "go", "steps": [["go", "vet", "{file}"]], "proves": "types and common mistakes"}
+    ],
+    "run": {"build": ["go", "build", "-o", "{program}", "{file}"], "start": ["{program}"]},
+    "install": "winget install -e --id GoLang.Go",
+    "docs": "https://go.dev/doc/"
+  },
+  {
+    "name": "postgresql",
+    "title": "PostgreSQL",
+    "aliases": ["postgres", "sql", "pgsql", "plpgsql"],
+    "extension": ".sql",
+    "use": "Durable relational data, reports and search",
+    "guide": [
+      "Use timestamptz for times and GENERATED ALWAYS AS IDENTITY for keys.",
+      "PostgreSQL does not index a foreign key column by itself; add the index.",
+      "Quote text with single quotes; double quotes name tables and columns."
+    ],
+    "example": "example.sql",
+    "checks": [
+      {"tool": "pglast", "steps": [["{python}", "-P", "{checker}", "sql", "{file}"]], "needs": ["pglast"], "proves": "syntax of SQL and PL/pgSQL; tables and columns are not looked up"}
+    ],
+    "install": "python -m pip install pglast",
+    "docs": "https://www.postgresql.org/docs/current/"
+  },
+  {
+    "name": "asm",
+    "title": "Assembly (GNU syntax)",
+    "aliases": ["assembly", "gas", "gnu-assembler"],
+    "extension": ".s",
+    "use": "Small hot routines and learning how the processor works",
+    "guide": [
+      "GNU syntax puts the source first and the destination last: movq %rax, %rbx copies rax into rbx.",
+      "Registers start with % and constants with $.",
+      "The calling convention differs: Linux passes rdi, rsi, rdx, rcx; Windows passes rcx, rdx, r8, r9."
+    ],
+    "example": "example.s",
+    "checks": [
+      {"tool": "as", "steps": [["as", "-o", "{out}", "{file}"]], "proves": "valid instructions and operands"},
+      {"tool": "clang", "steps": [["clang", "-c", "-x", "assembler", "-o", "{out}", "{file}"]], "proves": "valid instructions and operands"}
+    ],
+    "install": "winget install -e --id LLVM.LLVM",
+    "docs": "https://sourceware.org/binutils/docs/as/"
+  },
+  {
+    "name": "nasm",
+    "title": "NASM",
+    "aliases": [],
+    "extension": ".asm",
+    "use": "x86 assembly in Intel syntax",
+    "guide": [
+      "Intel syntax puts the destination first: mov rbx, rax copies rax into rbx.",
+      "64-bit Windows passes rcx, rdx, r8, r9, and the caller reserves 32 bytes of stack and keeps it aligned to 16.",
+      "Linux passes rdi, rsi, rdx, rcx, r8, r9. System calls differ between Linux and Windows."
+    ],
+    "example": "example.asm",
+    "checks": [
+      {"tool": "nasm", "steps": [["nasm", "-w+error=label-orphan", "-f", "{object_format}", "-o", "{out}", "{file}"]], "proves": "valid instructions and operands"}
+    ],
+    "install": "winget install -e --id NASM.NASM",
+    "docs": "https://www.nasm.us/docs.php"
+  },
+  {
+    "name": "wasm",
+    "title": "WebAssembly",
+    "aliases": ["wat", "webassembly"],
+    "extension": ".wat",
+    "use": "Portable, isolated code for browsers and plug-ins",
+    "guide": [
+      "Write the text format (WAT).",
+      "Read a parameter with local.get $a. Names such as i32.get_local do not exist.",
+      "Choose with (if (result i32) (condition) (then value) (else value)).",
+      "There is no max or min for integers and no plain i32.lt: compare with i32.gt_s or i32.lt_u, then choose with if.",
+      "Nest instructions with their operands in brackets, as in (i32.add (local.get $a) (i32.const 1)).",
+      "A module has no input or output unless the host gives it imports."
+    ],
+    "example": "example.wat",
+    "checks": [
+      {"tool": "wasmtime", "steps": [["{python}", "-P", "{checker}", "wat", "{file}"]], "needs": ["wasmtime"], "proves": "valid module: every instruction finds the right types on the stack"}
+    ],
+    "install": "python -m pip install wasmtime",
+    "docs": "https://webassembly.github.io/spec/core/"
+  },
+  {
+    "name": "yul",
+    "title": "Yul",
+    "aliases": [],
+    "extension": ".yul",
+    "use": "Hand-tuned Ethereum contract code below Solidity",
+    "guide": [
+      "Every value is a 256-bit word, and arithmetic wraps around without an error.",
+      "An object holds deployment code and a nested \"runtime\" object with the code that stays on chain.",
+      "Check calldatasize and the success value of every call yourself."
+    ],
+    "example": "example.yul",
+    "checks": [
+      {"tool": "solc", "steps": [["solc", "--strict-assembly", "--bin", "{file}"]], "proves": "compiles to EVM bytecode; not that it is safe"}
+    ],
+    "install": "python -m pip install solc-select; solc-select install latest; solc-select use latest",
+    "docs": "https://docs.soliditylang.org/en/latest/yul.html"
+  },
+  {
+    "name": "huff",
+    "title": "Huff",
+    "aliases": [],
+    "extension": ".huff",
+    "use": "Ethereum contracts written opcode by opcode",
+    "guide": [
+      "The contract starts at the macro MAIN; every macro states takes(n) and returns(n).",
+      "The last value pushed is the first operand: 0x20 0x00 return returns 32 bytes from offset 0.",
+      "Write the stack in a comment after each line. Nothing checks sizes, overflow or access for you."
+    ],
+    "example": "example.huff",
+    "checks": [
+      {"tool": "huffc", "steps": [["huffc", "{file}", "--bytecode"]], "proves": "compiles to EVM bytecode; not that it is safe"}
+    ],
+    "install": "npm install -g huffc",
+    "docs": "https://docs.huff.sh/"
+  },
+  {
+    "name": "cirq",
+    "title": "Cirq",
+    "aliases": [],
+    "extension": ".py",
+    "use": "Quantum circuits in Python, with Google's library",
+    "guide": [
+      "Give every measurement a key, and read it from the result by that key.",
+      "Run with cirq.Simulator().run(circuit, repetitions=N).",
+      "A simulation is not a hardware result; say which one a number comes from."
+    ],
+    "example": "example_cirq.py",
+    "checks": [
+      {"tool": "cirq", "steps": [["{python}", "-P", "{checker}", "python", "{file}", "cirq"]], "needs": ["cirq"], "proves": "syntax, and that the Cirq names and arguments exist; the circuit is not run"}
+    ],
+    "run": {"start": ["{python}", "{file}"]},
+    "install": "python -m pip install cirq-core",
+    "docs": "https://quantumai.google/cirq"
+  },
+  {
+    "name": "qiskit",
+    "title": "Qiskit",
+    "aliases": ["qis kit"],
+    "extension": ".py",
+    "use": "Quantum circuits in Python, with IBM's library",
+    "guide": [
+      "qiskit.execute, qiskit.Aer and QuantumCircuit.cnot no longer exist. Use qiskit.primitives.StatevectorSampler and circuit.cx.",
+      "Bit strings read right to left: qubit 0 is the last character.",
+      "A simulation is not a hardware result; say which one a number comes from."
+    ],
+    "example": "example_qiskit.py",
+    "checks": [
+      {"tool": "qiskit", "steps": [["{python}", "-P", "{checker}", "python", "{file}", "qiskit"]], "needs": ["qiskit"], "proves": "syntax, and that the Qiskit names and arguments exist; the circuit is not run"}
+    ],
+    "run": {"start": ["{python}", "{file}"]},
+    "install": "python -m pip install qiskit",
+    "docs": "https://quantum.cloud.ibm.com/docs"
+  },
+  {
+    "name": "qsharp",
+    "title": "Q#",
+    "aliases": ["q sharp", "qs"],
+    "extension": ".qs",
+    "use": "Quantum algorithms in Microsoft's language",
+    "guide": [
+      "The last expression of a block is its value, without return or a semicolon.",
+      "Reset every qubit before it is released; MResetZ measures and resets.",
+      "Allocate with use q = Qubit(); and declare values with let, or mutable and set.",
+      "A choice is written: if m == One { 1 } else { 0 }.",
+      "Loops are for i in 1..10 { } and conditions are if x == One { }, without round brackets.",
+      "Type names start with a capital: Int, Double, Bool, Result, Unit. A measurement gives a Result (Zero or One), not an Int."
+    ],
+    "example": "example.qs",
+    "checks": [
+      {"tool": "qdk", "steps": [["{python}", "-P", "{checker}", "qsharp", "{file}"]], "needs": ["qdk"], "proves": "types and names; a statement outside any operation runs in the simulator"}
+    ],
+    "install": "python -m pip install qdk",
+    "docs": "https://learn.microsoft.com/azure/quantum/"
+  },
+  {
+    "name": "qasm",
+    "title": "OpenQASM",
+    "aliases": ["openqasm"],
+    "extension": ".qasm",
+    "use": "Quantum circuits exchanged between tools",
+    "guide": [
+      "Version 3 uses include \"stdgates.inc\"; qubit[2] q; bit[2] c; and c = measure q;",
+      "Version 2 uses include \"qelib1.inc\"; qreg q[2]; creg c[2]; and measure q -> c;",
+      "Do not mix the two versions in one file."
+    ],
+    "example": "example.qasm",
+    "checks": [
+      {"tool": "qdk", "steps": [["{python}", "-P", "{checker}", "qasm", "{file}"]], "needs": ["qdk"], "proves": "syntax, gate names and types"}
+    ],
+    "install": "python -m pip install qdk",
+    "docs": "https://openqasm.com/"
+  },
+  {
+    "name": "solidity",
+    "title": "Solidity",
+    "aliases": ["sol"],
+    "extension": ".sol",
+    "use": "Smart contracts on Ethereum and compatible chains",
+    "guide": [
+      "Change your own state before you call another contract, so re-entry finds the new state.",
+      "Check msg.sender for permission, never tx.origin.",
+      "Check the result of every low-level call, and write pragma solidity >=0.8.20 <0.10.0; so newer compilers accept it.",
+      "One file is checked, so do not import outside libraries."
+    ],
+    "example": "example.sol",
+    "checks": [
+      {"tool": "solc", "steps": [["solc", "--bin", "{file}"]], "proves": "types and syntax; not that it is safe"},
+      {"tool": "forge", "steps": [["forge", "build", "--root", ".", "{file}"]], "proves": "types and syntax; not that it is safe"}
+    ],
+    "install": "python -m pip install solc-select; solc-select install latest; solc-select use latest",
+    "docs": "https://docs.soliditylang.org/"
+  },
+  {
+    "name": "vyper",
+    "title": "Vyper",
+    "aliases": ["vy"],
+    "extension": ".vy",
+    "use": "Smart contracts in a small, readable, Python-like language",
+    "guide": [
+      "There is no contract keyword and no contract block: the file itself is the contract, so functions start in the first column.",
+      "A function that returns a value names its type, as in def get() -> uint256: and one that returns nothing has no arrow. Storage is declared at the top, like owner: public(address).",
+      "Reach storage through self: self.balances[msg.sender].",
+      "Since 0.4 the constructor needs @deploy, a loop names its type (for i: uint256 in range(10)), and outside calls need extcall or staticcall.",
+      "Each function is @external or @internal; add @view when it only reads."
+    ],
+    "example": "example.vy",
+    "checks": [
+      {"tool": "vyper", "steps": [["vyper", "{file}"]], "proves": "types and syntax; not that it is safe"}
+    ],
+    "install": "python -m pip install vyper",
+    "docs": "https://docs.vyperlang.org/"
+  },
+  {
+    "name": "dart",
+    "title": "Dart",
+    "aliases": [],
+    "extension": ".dart",
+    "use": "Programs and services that share code with Flutter apps",
+    "guide": [
+      "A variable cannot hold null unless its type ends in ?.",
+      "Prefer final, and await every Future whose result or error matters.",
+      "One file is checked, without outside packages."
+    ],
+    "example": "example.dart",
+    "checks": [
+      {"tool": "dart", "steps": [["dart", "--suppress-analytics", "analyze", "{file}"]], "proves": "types and null safety"}
+    ],
+    "run": {"start": ["dart", "--suppress-analytics", "{file}"]},
+    "install": "winget install -e --id Google.DartSDK",
+    "docs": "https://dart.dev/language"
+  },
+  {
+    "name": "flutter",
+    "title": "Flutter",
+    "aliases": [],
+    "extension": ".dart",
+    "use": "Apps for phone, desktop and web from one code base",
+    "guide": [
+      "Change what is shown inside setState, and never during build.",
+      "Dispose controllers and cancel subscriptions in dispose().",
+      "After an await, check mounted before using the context.",
+      "Newer versions mark package:flutter/material.dart as deprecated in favour of package:material_ui; it still works."
+    ],
+    "example": "example_flutter.dart",
+    "checks": [
+      {"tool": "flutter", "source": "lib/main.dart", "files": {"pubspec.yaml": "name: check\npublish_to: none\nenvironment:\n  sdk: \">=3.0.0 <4.0.0\"\ndependencies:\n  flutter:\n    sdk: flutter\n"}, "prepare": [["flutter", "--suppress-analytics", "pub", "get", "--offline"], ["flutter", "--suppress-analytics", "pub", "get"]], "steps": [["flutter", "--suppress-analytics", "analyze", "--no-pub", "--no-fatal-infos"]], "proves": "types, null safety and Flutter's own rules"}
+    ],
+    "install": "Follow https://docs.flutter.dev/install",
+    "docs": "https://docs.flutter.dev/"
+  }
+]
