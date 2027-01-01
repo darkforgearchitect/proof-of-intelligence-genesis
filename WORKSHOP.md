@@ -19,12 +19,14 @@ python -m poi_node.dev project accept tea-shop 1 --reviewer "Your name" --why "T
 
 | Kind | Comes with PoI | Agents can add |
 |---|---|---|
-| `algorithm` | Task order, edit distance, Wilson interval, Brier score, version order, rank merging | A program with exact inputs, output and tests |
+| `algorithm` | Task order, edit distance, Wilson interval, Brier score, version order, rank merging, Delaware franchise tax, break-even, sales scenarios | A program with exact inputs, output and tests |
 | `tool` | The MCP tools themselves | A program that agents may run once you accept it |
 | `gate` | 18 quantum gates with matrix, OpenQASM and Cirq; the 5 quality gates | A matrix, which PoI checks |
-| `agent` | 17 roles | Instructions; the agent joins the team once you accept it |
-| `workflow` | Full-stack app, feature, bug fix, algorithm, security review, quantum experiment, new agent, change to PoI, the agent stack | Steps with agents and gates |
-| `framework` | A full-stack Python starter; Django, Rails, Flutter, Cirq and Qiskit, which PoI checks code against | Files for a new workspace |
+| `agent` | 22 roles | Instructions; the agent joins the team once you accept it |
+| `workflow` | Full-stack app, feature, bug fix, algorithm, security review, quantum experiment, new agent, change to PoI, company formation, patent, contracts, client documentation, token, NFT collection, market research, research study, the agent stack | Steps with agents and gates |
+| `framework` | Starters in Python, Node.js, Go, Rust and Solidity; Django, Rails, Flutter, Cirq and Qiskit, which PoI checks code against | Files for a new workspace |
+| `stack` | 12 [tech stacks](WORKSTATIONS.md#stacks) for workstations | Languages, tools, agents and plan; commands of its own once you accept it |
+| `package` | 6 sets of [documents](WORKSTATIONS.md#documents) with blanks | Fields and texts |
 | `artifact` | | A design, document, report or program |
 | `project`, `workspace` | | Projects; only you open a workspace |
 
@@ -78,6 +80,9 @@ Accepting never replaces a file that differs, unless you add `--replace`. `works
 | `#check` | Test Engineer, Code Reviewer, Security Researcher |
 | `#deliver` | Release Engineer, Technical Writer |
 | `#grow` | Agent Designer, Quantum Researcher |
+| `#research` | Research Scientist, Quantum Researcher |
+| `#chain` | Smart Contract Engineer, Security Researcher, Market Analyst |
+| `#business` | Legal Drafter, Patent Researcher, Market Analyst |
 
 `stack` shows them with their models, and `stack --setup` makes the groups swarms that you can ask together. To work on PoI itself, open its folder as a workspace and use the workflow `poi-change`; the state folder inside it stays closed to agents.
 
@@ -89,6 +94,7 @@ Accepting never replaces a file that differs, unless you add `--replace`. `works
 | `project_create`, `project_status`, `project_add`, `project_update` | Starts a project, shows the board, adds a task, takes it and hands in the result |
 | `tool_run` | Runs a built-in or accepted program; off unless you add `serve --allow-tools` |
 | `workspace_files`, `workspace_read`, `workspace_write` | Uses the folders you opened; off unless you add `serve --allow-workspaces` |
+| `station_create` and others | Makes [workstations](WORKSTATIONS.md#for-agents-over-mcp) with a chosen stack; off unless you add `serve --allow-stations FOLDER` |
 
 Proven items are also MCP **resources** with addresses such as `poi://algorithm/task-order`, so tools with a resource picker can attach them.
 

@@ -79,6 +79,8 @@ RULES['javascript'] = [('text shown as HTML', 'high', r'''\.(?:inner|outer)HTML\
 RULES['html'] = [*RULES['javascript'],
                  ('script from another server', 'medium', r'''<script\b(?![^>]*\bintegrity=)[^>]*\bsrc\s*=\s*["']?(?:https?:)?//''', 'Keep a copy with your page, or add integrity and crossorigin.')]
 PYTHON = {'python', 'cirq', 'qiskit', 'django'}
+# A US Social Security number. Numbers that were never given out, such as 000-00-0000, stay usable as examples.
+PERSONAL = re.compile(r'(?<![\w-])(?!000|666|9)\d{3}-(?!00)\d{2}-(?!0000)\d{4}(?![\w-])|\b(?:ssn|ss\s?#|social security)\D{0,20}(?!000|666|9)\d{3}[- ]?\d{2}[- ]?\d{4}(?!\d)', re.IGNORECASE)
 LINE_COMMENT = {'html': '<!--', 'ruby': '#', 'rails': '#', 'django': '#', 'python': '#', 'cirq': '#', 'qiskit': '#', 'vyper': '#', 'asm': '#', 'nasm': ';', 'wasm': ';;', 'postgresql': '--'}
 HAZARDS = {'eval': 'high', 'exec': 'high'}
 
@@ -110,6 +112,12 @@ def scan(language, code, scanners=True):
             seen.add((item['rule'], item['line']))
             unique.append(item)
     return {'findings': unique[:50], 'scanners': used or ['secrets only: there are no other rules for this language']}
+
+
+def refuse_personal(*texts):
+    """Memory, projects and files are read by many agents and models, and stay. An identity number has no place there."""
+    if any(PERSONAL.search(text) for text in texts if isinstance(text, str)):
+        raise ValueError('this holds what looks like a Social Security number, which PoI does not keep. Leave it out, and write it by hand on the official form that needs it. For an example use 000-00-0000')
 
 
 def _finding(rule, level, line, fix, source):

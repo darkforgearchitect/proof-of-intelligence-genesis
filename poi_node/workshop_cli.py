@@ -1,13 +1,14 @@
-"""The commands of `python -m poi_node.dev` for the workshop, projects, workspaces and the agent stack.
+"""The commands of `python -m poi_node.dev` for the workshop, projects, workspaces, workstations, packages and the agent stack.
 
 Everything that decides something or starts a program is here and not among the tools of agents.
 """
 from __future__ import annotations
+import json
 from pathlib import Path
-from . import intent as intents, stack
+from . import documents, intent as intents, market, stack
 from .workshop import KINDS, QUALITY
 
-COMMANDS = ('workshop', 'project', 'workspace', 'stack')
+COMMANDS = ('workshop', 'project', 'workspace', 'station', 'package', 'market', 'stack')
 
 
 def add_parsers(commands):
@@ -92,6 +93,43 @@ def add_parsers(commands):
     undo = workspace.add_parser('undo', help='bring back the version of a file before the last change')
     undo.add_argument('name')
     undo.add_argument('file')
+
+    station = commands.add_parser('station', help='make and use virtual workstations: folders with a tech stack, tools, agents and a plan').add_subparsers(dest='action', required=True)
+    station.add_parser('options', help='show what can be chosen, and what is installed here')
+    station.add_parser('list')
+    new = station.add_parser('new', help='make a workstation in a new folder')
+    new.add_argument('name')
+    new.add_argument('folder')
+    new.add_argument('--stack', default='blank', help='start from this stack, e.g. full-stack-python')
+    new.add_argument('--goal', help='also start a project with this goal')
+    change = station.add_parser('change', help='change what it has; files and project stay')
+    change.add_argument('name')
+    for parser in (new, change):
+        for field in ('languages', 'tools', 'agents', 'packages'):
+            parser.add_argument(f'--{field}', help='"+name -name" changes the list, "name name" replaces it, "none" empties it. Write it with =, such as --languages="+go -html"')
+    for field in ('workflow', 'starter'):
+        new.add_argument(f'--{field}', help='another one, or none')
+    for name, text in (('show', 'show its stack, tools, commands and project'), ('remove', 'close it to agents; the files stay')):
+        station.add_parser(name, help=text).add_argument('name')
+    start = station.add_parser('run', help='run one of its commands, such as python-test. It runs with your rights, not in a sandbox')
+    start.add_argument('name')
+    start.add_argument('station_command', metavar='command')
+    setup = station.add_parser('setup', help='show the Python packages it needs')
+    setup.add_argument('name')
+    setup.add_argument('--install', action='store_true', help='download them from PyPI into the folder .venv of the workstation')
+
+    package = commands.add_parser('package', help='fill document packages: company, patent, contracts, security test, token launch, business plan').add_subparsers(dest='action', required=True)
+    asked = package.add_parser('facts', help='save the questions of a package as a file to fill in')
+    asked.add_argument('ref', help='e.g. delaware-c-corporation')
+    asked.add_argument('--out', required=True, metavar='FILE')
+    fill = package.add_parser('fill', help='write its documents as drafts')
+    fill.add_argument('ref')
+    fill.add_argument('facts', metavar='FILE')
+    fill.add_argument('--workspace', required=True)
+    fill.add_argument('--folder', default='documents', help='new folder in the workspace (default %(default)s)')
+    fill.add_argument('--blanks', action='store_true', help='leave visible blanks where facts are missing')
+    fill.add_argument('--html', action='store_true', help='also write pages that can be printed')
+    commands.add_parser('market', help='ask CoinGecko what the crypto market shows now').add_argument('view', nargs='?', default='trending', choices=tuple(market.VIEWS))
 
     commands.add_parser('stack', help='show the agents of a software project with their models').add_argument('--setup', action='store_true', help='make each group a swarm, such as #build')
 
@@ -188,6 +226,36 @@ def workspace(service, args):
     return {'list': lambda: {'workspaces': spaces.all()}, 'files': lambda: spaces.files(args.name), 'remove': lambda: spaces.remove(args.name), 'undo': lambda: spaces.undo(args.name, args.file)}[args.action]()
 
 
+CHOICES = ('languages', 'tools', 'agents', 'packages')
+
+
+def station(service, args):
+    stations = service.stations
+    chosen = {field: value for field in (*CHOICES, 'workflow', 'starter') if (value := getattr(args, field, None)) is not None}
+    return {'options': stations.options, 'list': lambda: {'workstations': stations.all()}, 'new': lambda: stations.create(args.name, args.folder, service.agent, args.stack, args.goal, **chosen), 'change': lambda: stations.change(args.name, **chosen),
+            'show': lambda: stations.show(args.name), 'remove': lambda: stations.remove(args.name), 'run': lambda: stations.run(args.name, args.station_command, service.agent), 'setup': lambda: stations.setup(args.name, args.install)}[args.action]()
+
+
+def package(service, args):
+    if args.action == 'fill':
+        try:
+            facts = json.loads(read(args.facts))
+        except ValueError as error:
+            raise ValueError(f'{args.facts} is not valid JSON: {error}') from None
+        return service.fill(args.ref, args.workspace, {name: value for name, value in facts.items() if not name.startswith('_')} if isinstance(facts, dict) else facts, args.folder, args.blanks, args.html)
+    item = service.workshop.get(args.ref if ':' in args.ref else f'package:{args.ref}')
+    if 'fields' not in item['body']:
+        raise ValueError(f'{item["ref"]} is not a package')
+    asked = {'_read_me': 'Write each answer between the quotation marks. Leave out Social Security numbers: PoI refuses them. Keep this file out of Git.',
+             '_questions': {name: field['ask'] + (f'. Example: {field["example"]}' if 'example' in field else '') for name, field in item['body']['fields'].items()}, **documents.questions(item['body'])}
+    try:
+        with open(args.out, 'x', encoding='utf-8', newline='\n') as new:
+            json.dump(asked, new, indent=2, ensure_ascii=False)
+    except FileExistsError:
+        raise ValueError(f'{args.out} exists and may hold your answers. Name another file') from None
+    return {'package': item['ref'], 'saved': args.out, 'next': f'dev package fill {args.ref} {args.out} --workspace NAME', 'review': item['body']['review']}
+
+
 def perform(service, args, crew, say):
     """Return what a command shows, and whether it ended well."""
     if args.command == 'workshop':
@@ -198,6 +266,13 @@ def perform(service, args, crew, say):
         return shown, not (args.action == 'work' and any(item['state'] == 'blocked' for item in shown['done']))
     if args.command == 'workspace':
         return workspace(service, args), True
+    if args.command == 'station':
+        shown = station(service, args)
+        return shown, not (args.action == 'run' and shown['state'] != 'passed')
+    if args.command == 'package':
+        return package(service, args), True
+    if args.command == 'market':
+        return market.snapshot(args.view), True
     return {**(stack.set_up(service) if args.setup else {}), **stack.overview(service, crew())}, True
 
 

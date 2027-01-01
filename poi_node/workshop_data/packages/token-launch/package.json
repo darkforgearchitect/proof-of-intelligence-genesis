@@ -1,0 +1,24 @@
+{
+  "title": "Token or NFT launch",
+  "summary": "Papers before a token or NFT collection goes live: legal questions, honest description, risks, economics with a loss case, and launch checklist",
+  "review": "A securities lawyer and a tax adviser must answer the questions in the first document before you sell, give away or advertise anything.",
+  "fields": {
+    "project_name": {"ask": "Name of the token or collection"},
+    "symbol": {"ask": "Its short symbol"},
+    "issuer": {"ask": "Full legal name of the company or person who issues it"},
+    "kind": {"ask": "What it is: fungible token or NFT collection, and its standard", "example": "NFT collection, ERC-721"},
+    "chain": {"ask": "Blockchain and test network"},
+    "use": {"ask": "What a holder can do with it today. Without a promise of profit"},
+    "exists_today": {"ask": "What is finished and can be used now"},
+    "not_yet": {"ask": "What is only planned, without dates you cannot keep"},
+    "supply": {"ask": "Largest number that can ever exist", "kind": "number"},
+    "allocation": {"ask": "Who receives how many, and when they may sell. One per line starting with a dash"},
+    "price": {"ask": "Price of one, or how the price is found"},
+    "proceeds": {"ask": "What the money from sales is used for"},
+    "admin_powers": {"ask": "What the issuer can still change after launch, or: none"},
+    "fixed_costs": {"ask": "Costs before launch in dollars: audit, lawyer, art, deployment", "kind": "number"},
+    "break_even": {"ask": "How many must be sold to cover these costs. PoI calculates it with algorithm:break-even", "kind": "number"},
+    "audit": {"ask": "Who reviewed the contract and at which commit, or: not yet"},
+    "contact": {"ask": "Where holders can reach the issuer"}
+  }
+}

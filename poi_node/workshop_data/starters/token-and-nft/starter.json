@@ -1,0 +1,1 @@
+{"title": "Token and NFT starter in Solidity", "summary": "A fixed-supply ERC-20 token and a capped ERC-721 collection without administrator powers, with unit and fuzz tests for Foundry", "start": "anvil", "test": "forge test"}

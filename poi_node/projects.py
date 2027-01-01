@@ -12,8 +12,9 @@ import time
 import uuid
 from pathlib import Path
 from .personas import slug
-from .security_scan import SECRET
-from .workshop import judge, relative, step
+from .security_scan import SECRET, refuse_personal
+from .paths import relative
+from .workshop import judge, step
 
 TASKS = 60
 FILE = 200_000  # bytes of a file that agents can read or write
@@ -74,6 +75,7 @@ class Projects:
 
     def create(self, title, goal, who, agents, languages, workflow=None, workspace=None, parts=None):
         """Start a project, with the tasks of a workflow. `parts` chooses languages, such as {'api': 'go'}."""
+        refuse_personal(title, goal)
         title, goal, name = ' '.join(title.split()), goal.strip(), slug(title)[:60].strip('-')
         if not name or len(title) > 120 or not 0 < len(goal) <= 2000:
             raise ValueError('a project needs a title of at most 120 characters with letters or digits, and a goal of at most 2000')
@@ -111,6 +113,7 @@ class Projects:
         if number > TASKS:
             raise ValueError(f'a project can have at most {TASKS} tasks. Split it')
         task = step(task, number)
+        refuse_personal(task['title'], task['task'])
         if task['agent'] not in agents:
             raise ValueError(f'no agent named {task["agent"]!r}. Agents: {", ".join(agents)}')
         language = languages.get(task['language'])['name'] if task['language'] else None
@@ -168,6 +171,7 @@ class Projects:
 
     def update(self, name, number, who, state, note='', item=None):
         """Take a task ('doing'), hand in its result ('submitted'), say why it is stuck ('blocked'), or give it back ('todo')."""
+        refuse_personal(note)
         def work():
             project = self._open(name)
             row = self._task(project, number)
@@ -343,6 +347,9 @@ class Workspaces:
             raise ValueError(f'{file} is in the state folder, where PoI keeps memory itself')
         return file, path
 
+    def exists(self, name, file):
+        return self._path(name, file)[1].exists()
+
     def files(self, name):
         """Names and sizes, without hidden, private and generated files."""
         folder, found = self.folder(name), []
@@ -373,6 +380,7 @@ class Workspaces:
     def write(self, name, file, text, who, replaces=None):
         """Write a file. Replacing one needs the sha256 that read() gave, so that nobody's change is lost."""
         file, path = self._path(name, file)
+        refuse_personal(text)
         if SECRET.search(text):
             raise ValueError('the text holds what looks like a password or key. Read it from the environment instead')
         old = path.read_bytes() if path.is_file() else None

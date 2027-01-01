@@ -11,8 +11,11 @@ import re
 import sqlite3
 import time
 from pathlib import Path
-from . import gates, intent as intents
+from . import documents, gates, intent as intents
+from .paths import relative
 from .personas import STACK, slug
+from .security_scan import refuse_personal
+from .toolbox import STACKS, blueprint
 from .verifier import verify
 
 DATA = Path(__file__).resolve().parent/'workshop_data'
@@ -24,6 +27,8 @@ KINDS = {
     'gate': 'a quantum gate with its matrix, or a quality gate that work must pass',
     'agent': 'a role with instructions that a model can take',
     'workflow': 'steps with an agent and quality gates, from which a project is made',
+    'stack': 'a tech stack for a workstation: languages, tools, agents, workflow and starter',
+    'package': 'a set of documents with blanks, such as the papers of a new company',
     'framework': 'a starter with files for a new workspace, or a library PoI can check code against',
 }
 ELSEWHERE = {'project': 'work in progress with its tasks', 'workspace': 'a folder that agents may use'}
@@ -40,8 +45,6 @@ REF = re.compile(r'(?:poi://)?([a-z]+)[:/]([a-z0-9-]{1,80})(?:@(\d{1,9}))?')
 BODY = 200_000  # characters
 STEPS = 20
 FILES = 50
-PART = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_. -]{0,99}')  # no leading dot: such files configure Git, editors and CI, which run commands
-RESERVED = re.compile(r'(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?', re.IGNORECASE)  # names that are devices on Windows
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS items(
     id INTEGER PRIMARY KEY, namespace TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, version INTEGER NOT NULL,
@@ -49,14 +52,6 @@ CREATE TABLE IF NOT EXISTS items(
     status TEXT NOT NULL DEFAULT 'unverified' CHECK(status IN ('unverified','reviewed','retired')), reviewer TEXT, why TEXT, created_at INTEGER NOT NULL,
     UNIQUE(namespace, kind, name, version));
 '''
-
-
-def relative(file):
-    """A safe path below a folder, as text with forward slashes. The same rules on every system."""
-    parts = file.replace('\\', '/').split('/')
-    if not 1 <= len(parts) <= 10 or not all(PART.fullmatch(part) and part[-1] not in '. ' and not RESERVED.fullmatch(part) for part in parts):
-        raise ValueError(f'{file!r} is not a usable file name. Use names of letters, digits, spaces, dots, dashes and underscores that do not start with a dot, below the folder')
-    return '/'.join(parts)
 
 
 def steps(given):
@@ -154,6 +149,7 @@ class Workshop:
         """Save a new version. Its evidence is what PoI can measure without starting it."""
         if kind not in KINDS:
             raise ValueError(f'kind must be one of: {", ".join(KINDS)}')
+        refuse_personal(title, summary, code, tests, details)
         title, summary = ' '.join(title.split()), ' '.join(summary.split())
         name = slug(title)[:80].strip('-')
         if not name or len(title) > 120 or not 0 < len(summary) <= 500:
@@ -204,7 +200,8 @@ class Workshop:
             return body, recorded(verify(languages, language, code, intent, scanners=False, own=own)) if compile_ else None
         if not (details or '').strip():
             raise ValueError({'agent': 'put the instructions of the agent in details', 'workflow': 'put the steps in details, as a JSON list', 'gate': 'put the matrix in details, as a JSON list of rows',
-                              'framework': 'put the files in details, as a JSON object of file names and texts'}[kind])
+                              'framework': 'put the files in details, as a JSON object of file names and texts', 'stack': 'put the stack in details, as a JSON object with languages, tools and agents',
+                              'package': 'put the package in details, as a JSON object with fields and files'}[kind])
         if kind == 'agent':
             if len(details.strip()) > 4000:
                 raise ValueError('the instructions of an agent can have at most 4000 characters')
@@ -215,6 +212,10 @@ class Workshop:
             raise ValueError(f'details must be JSON: {error}') from None
         if kind == 'workflow':
             return {'steps': steps(given)}, None
+        if kind == 'stack':
+            return blueprint(given), None
+        if kind == 'package':
+            return documents.checked(given), None
         if kind == 'gate':
             matrix = gates.read(given)
             if not gates.unitary(matrix):
@@ -344,6 +345,10 @@ def built_in():
         for name, flow in json.loads((DATA/'workflows.json').read_text('utf-8')).items():
             add('workflow', name, flow['title'], flow['summary'], {'steps': steps(flow['steps'])}, 'its agents, gates and order are checked; the quality of the work depends on who does it')
         add('workflow', 'agent-stack', 'The agents of a software project', 'Who does what, from plan to release', {'groups': {group: list(names) for group, names in STACK.items()}, 'use': 'dev stack shows their models; dev stack --setup makes each group a swarm'}, 'every agent exists')
+        for name, stack in STACKS.items():
+            add('stack', name, stack['title'], stack['summary'], blueprint({key: value for key, value in stack.items() if key not in ('title', 'summary')}), 'its names are checked with the tests of PoI; the tools are yours to install')
+        for name, package in documents.built_in().items():
+            add('package', name, package.pop('title'), package.pop('summary'), package, 'PoI checks that every blank is asked for and filled. No lawyer has reviewed the texts')
         for folder in sorted((DATA/'starters').iterdir()):
             files = {path.relative_to(folder).as_posix(): path.read_text('utf-8') for path in sorted(folder.rglob('*')) if path.is_file() and '__pycache__' not in path.parts}
             about = json.loads(files.pop('starter.json'))

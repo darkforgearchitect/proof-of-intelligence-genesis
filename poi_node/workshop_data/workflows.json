@@ -85,5 +85,103 @@
       {"title": "Guide", "agent": "technical-writer", "task": "Update the guide of the part that changed, and say what was tried and what was not.", "needs": [3], "gates": ["result"]},
       {"title": "Windows check", "agent": "release-engineer", "task": "List the commands that the owner runs on Windows 11, with the result that each should show: the unit tests and scripts\\windows_check.ps1.", "needs": [4, 5, 6], "gates": ["result", "owner"]}
     ]
+  },
+  "company-formation": {
+    "title": "Company formation",
+    "summary": "From the decision to a complete Delaware C corporation package for the lawyer, and the steps after filing",
+    "steps": [
+      {"title": "Facts", "agent": "legal-drafter", "task": "Read the fields of package:delaware-c-corporation and list for the owner which facts are known, which are missing and which are decisions, with the usual choice and its effect. Do not invent any. Say that Social Security numbers are never written here.", "gates": ["result", "owner"]},
+      {"title": "Is a C corporation right?", "agent": "legal-drafter", "task": "Compare it with an LLC for this business: taxes, investors, yearly cost and duties. Cite official pages. End with the questions for a lawyer and an accountant.", "needs": [1], "gates": ["result"]},
+      {"title": "Yearly cost", "agent": "market-analyst", "task": "Calculate the franchise tax with algorithm:delaware-franchise-tax for the chosen shares. Add the fees that the checklist names, each with its source and date.", "needs": [1], "gates": ["result"]},
+      {"title": "Documents", "agent": "legal-drafter", "task": "Fill package:delaware-c-corporation with the facts the owner confirmed, in the workspace. Report blanks that remain.", "needs": [1, 2], "gates": ["result"]},
+      {"title": "Consistency", "agent": "code-reviewer", "task": "Compare all documents: names, share numbers, price times shares, dates and who signs. Report each contradiction with its place.", "needs": [4], "gates": ["result"]},
+      {"title": "Hand over", "agent": "technical-writer", "task": "Write one page for the owner: what to give the lawyer, what to sign and file in which order, and every deadline. Nothing is filed or signed by an agent.", "needs": [3, 5], "gates": ["result", "owner"]}
+    ]
+  },
+  "patent-draft": {
+    "title": "Patent research and draft",
+    "summary": "From an invention to a searched, complete draft for a patent attorney",
+    "steps": [
+      {"title": "Disclosure", "agent": "patent-researcher", "task": "Ask for what package:patent-draft needs, and write down the invention in the words of the inventor. Mark each result as measured, simulated or expected. Note every disclosure so far with its date.", "gates": ["result", "owner"]},
+      {"title": "Search", "agent": "patent-researcher", "task": "Search patents and papers. Log every query with its database, date and hits. Cite only documents that were opened, with a link and the place.", "needs": [1], "gates": ["result"]},
+      {"title": "What is new", "agent": "patent-researcher", "task": "Compare the closest documents with each feature. Say plainly when the invention is not new, and stop there.", "needs": [2], "gates": ["result", "owner"]},
+      {"title": "Draft", "agent": "legal-drafter", "task": "Fill package:patent-draft in the workspace. The description must let a skilled person build it. Add nothing that the inventor did not say.", "needs": [3], "gates": ["result"]},
+      {"title": "Could it be built?", "agent": "engineer", "task": "Read only the draft and list every point where you would have to guess.", "needs": [4], "gates": ["result"]},
+      {"title": "Hand over", "agent": "technical-writer", "task": "Write one page for the attorney: the invention, the closest documents, open questions and deadlines.", "needs": [5], "gates": ["result", "owner"]}
+    ]
+  },
+  "client-contracts": {
+    "title": "Contracts for a client",
+    "summary": "From a conversation to a complete set of contracts for review",
+    "steps": [
+      {"title": "Terms", "agent": "legal-drafter", "task": "List what was agreed and what is open, by the fields of package:client-contracts. Ask the owner; do not fill gaps with habits.", "gates": ["result", "owner"]},
+      {"title": "Scope that can be tested", "agent": "project-manager", "task": "Turn the deliverables into acceptance criteria that both sides can check, and name what is not included.", "needs": [1], "gates": ["result"]},
+      {"title": "Documents", "agent": "legal-drafter", "task": "Fill package:client-contracts in the workspace.", "needs": [1, 2], "gates": ["result"]},
+      {"title": "Risks", "agent": "legal-drafter", "task": "Read the result as the other side would. List what is unfair, unclear or missing for each side, most serious first.", "needs": [3], "gates": ["result"]},
+      {"title": "Hand over", "agent": "technical-writer", "task": "Write one page for the owner: what to have reviewed, what to negotiate, and what to sign first.", "needs": [4], "gates": ["result", "owner"]}
+    ]
+  },
+  "client-documentation": {
+    "title": "Documentation package for a client",
+    "summary": "What a client receives with the work: overview, guide, operation, security and open points",
+    "steps": [
+      {"title": "Readers", "agent": "project-manager", "task": "Name who will read it, what each has to do with it, and the documents that follow from that.", "gates": ["result"]},
+      {"title": "Facts", "agent": "engineer", "task": "Collect from the project what exists: versions, commands that were tried, settings, limits. Mark everything that nobody checked.", "needs": [1], "gates": ["result"]},
+      {"title": "Guide", "agent": "technical-writer", "task": "Write the guide for the people who use it, with one complete example.", "needs": [2], "gates": ["result"]},
+      {"title": "Operation", "agent": "release-engineer", "task": "Write how to install, start, back up, update and undo it, with exact commands and what each shows.", "needs": [2], "gates": ["result"]},
+      {"title": "Security and limits", "agent": "security-researcher", "task": "Write what was tested, how, what was found and what was not tested. Promise nothing.", "needs": [2], "gates": ["result"]},
+      {"title": "Try it", "agent": "test-engineer", "task": "Follow the guide and the operation page step by step as a new reader would. Report each step that fails or is unclear.", "needs": [3, 4], "gates": ["result"]},
+      {"title": "Hand over", "agent": "technical-writer", "task": "Correct the documents and write the cover page with versions, open points and contact.", "needs": [5, 6], "gates": ["result", "owner"]}
+    ]
+  },
+  "token-launch": {
+    "title": "Token from idea to local chain",
+    "summary": "Decide whether it should exist, write and test the contract on a local chain, and prepare the papers",
+    "steps": [
+      {"title": "Why", "agent": "market-analyst", "task": "Say who would use it and for what, without a promise of profit. Give the base rate of failure and the evidence for demand. Recommend to stop when there is none.", "gates": ["result", "owner"]},
+      {"title": "Legal questions", "agent": "legal-drafter", "task": "Fill the facts in package:token-launch that are known, and list the questions for a securities lawyer and a tax adviser.", "needs": [1], "gates": ["result"]},
+      {"title": "Economics", "agent": "market-analyst", "task": "Calculate break-even and scenarios with algorithm:break-even and algorithm:sales-scenarios, starting with 0 sales. Name the source of every assumption.", "needs": [1], "gates": ["result"]},
+      {"title": "Contract", "agent": "smart-contract-engineer", "task": "Write the token from the starter token-and-nft: fixed supply, no hidden powers. Explain each power that somebody keeps.", "needs": [1], "gates": ["compiles", "secure"], "part": "contract", "language": "solidity", "file": "src/Token.sol"},
+      {"title": "Tests", "agent": "test-engineer", "task": "List the tests that the contract needs, with fuzz and wrong callers, and what each would catch.", "needs": [4], "gates": ["result"]},
+      {"title": "Security review", "agent": "security-researcher", "task": "Review the contract on a local chain only. Give root cause, proof and fix for each finding.", "needs": [4, 5], "gates": ["result"]},
+      {"title": "Decision", "agent": "project-manager", "task": "Put together what is proven, what the lawyer has to answer, what it costs and the loss if nobody buys. The owner decides; no agent deploys or holds a key.", "needs": [2, 3, 6], "gates": ["result", "owner"]}
+    ]
+  },
+  "nft-collection": {
+    "title": "NFT collection from idea to local chain",
+    "summary": "Demand, rights to the art, a capped contract tested on a local chain, and honest papers",
+    "steps": [
+      {"title": "Why", "agent": "market-analyst", "task": "Say who would want it and why, with evidence, the base rate of failure and comparable collections with source and date. Recommend to stop when there is no demand.", "gates": ["result", "owner"]},
+      {"title": "Rights", "agent": "legal-drafter", "task": "List who made each part of the art, text and name, with the licence or contract that proves it. Say how AI was used, and ask the lawyer what that means for copyright.", "needs": [1], "gates": ["result"]},
+      {"title": "Economics", "agent": "market-analyst", "task": "Calculate break-even and scenarios, starting with 0 sales.", "needs": [1], "gates": ["result"]},
+      {"title": "Contract", "agent": "smart-contract-engineer", "task": "Write the collection from the starter token-and-nft: hard cap, fixed price, withdrawal only to the treasury.", "needs": [1], "gates": ["compiles", "secure"], "part": "contract", "language": "solidity", "file": "src/Collection.sol"},
+      {"title": "Security review", "agent": "security-researcher", "task": "Review it on a local chain only: reentry, limits, withdrawal and wrong callers.", "needs": [4], "gates": ["result"]},
+      {"title": "Papers", "agent": "legal-drafter", "task": "Fill package:token-launch for the collection in the workspace.", "needs": [2, 3, 5], "gates": ["result"]},
+      {"title": "Decision", "agent": "project-manager", "task": "Put together evidence, cost, risks and open legal questions. The owner decides; no agent deploys or holds a key.", "needs": [6], "gates": ["result", "owner"]}
+    ]
+  },
+  "market-research": {
+    "title": "Market research",
+    "summary": "A question about a market, answered with dated sources and a base rate instead of a guess",
+    "steps": [
+      {"title": "Question", "agent": "market-analyst", "task": "Say which decision depends on this, what answer would change it, and by when it is needed.", "gates": ["result"]},
+      {"title": "Data", "agent": "market-analyst", "task": "Collect data with source, date and how it was measured. market_snapshot gives what is trending now. Keep what speaks against the idea.", "needs": [1], "gates": ["result"]},
+      {"title": "Base rate", "agent": "market-analyst", "task": "Say how often similar attempts succeeded, with the source. If nobody knows, say that.", "needs": [2], "gates": ["result"]},
+      {"title": "Scenarios", "agent": "market-analyst", "task": "Calculate a loss case, a middle case and a good case with the assumptions of each.", "needs": [2, 3], "gates": ["result"]},
+      {"title": "Challenge", "agent": "research-scientist", "task": "Look for survivorship, chosen dates, paid sources and numbers without a source. Say what you would not rely on.", "needs": [4], "gates": ["result"]},
+      {"title": "Recommendation", "agent": "market-analyst", "task": "Give one recommendation with how sure it is, what would change it, and the smallest test with real customers. Promise no profit.", "needs": [5], "gates": ["result", "owner"]}
+    ]
+  },
+  "research-study": {
+    "title": "Research study",
+    "summary": "A question, a method fixed before the results, an experiment that others can repeat, and a report",
+    "steps": [
+      {"title": "Question", "agent": "research-scientist", "task": "State the question, what is known with sources, the hypothesis, and the result that would prove it wrong.", "gates": ["result"]},
+      {"title": "Method", "agent": "research-scientist", "task": "Fix the data, the comparison, the measure, the number of runs and the analysis before anything runs.", "needs": [1], "gates": ["result", "owner"]},
+      {"title": "Experiment", "agent": "developer", "task": "Write the program. It fixes the random seed, prints its settings and versions, and runs the comparison as well.", "needs": [2], "gates": ["compiles", "secure"], "part": "code", "language": "python", "file": "experiment.py"},
+      {"title": "Reading", "agent": "research-scientist", "task": "Report what was measured with its uncertainty. Separate measured, simulated and proposed. Report failed and surprising runs too.", "needs": [3], "gates": ["result"]},
+      {"title": "Repeat", "agent": "test-engineer", "task": "Run or read it as a stranger would. Say whether the numbers come out again, and what was missing.", "needs": [3, 4], "gates": ["result"]},
+      {"title": "Report", "agent": "technical-writer", "task": "Write the report: question, method, result, limits and how to repeat it.", "needs": [4, 5], "gates": ["result", "owner"]}
+    ]
   }
 }

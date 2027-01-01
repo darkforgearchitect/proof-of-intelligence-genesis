@@ -1,0 +1,24 @@
+{
+  "title": "Business plan",
+  "summary": "Short plan and proposal for a client, partner, lender or investor: problem, offer, evidence, market, money with a loss case, and what is asked for",
+  "review": "An accountant should check the numbers. If it offers shares or other investments, a securities lawyer must review it first.",
+  "fields": {
+    "company": {"ask": "Full legal name of the company"},
+    "contact": {"ask": "Who can be asked, with email or telephone"},
+    "one_sentence": {"ask": "What you do, for whom, and what they gain, in one sentence"},
+    "problem": {"ask": "The problem, who has it, and what it costs them"},
+    "offer": {"ask": "What you sell, and why it solves the problem"},
+    "evidence": {"ask": "What is measured, what is a prototype and what is only an idea. Customers, orders, tests"},
+    "customers": {"ask": "First group of customers, how many there are, and the source of that number"},
+    "competitors": {"ask": "What customers use now, including doing nothing, and why they would change"},
+    "price": {"ask": "Price and how it is charged"},
+    "sales": {"ask": "How customers find you and decide"},
+    "team": {"ask": "Who does what, with proven experience, and who is missing"},
+    "costs": {"ask": "Monthly fixed costs in dollars", "kind": "number"},
+    "cash": {"ask": "Money available now in dollars", "kind": "number"},
+    "break_even": {"ask": "Sales per month that cover the costs. PoI calculates it with algorithm:break-even", "kind": "number"},
+    "risks": {"ask": "The three largest risks, and what you do about each"},
+    "next_steps": {"ask": "What happens in the next 90 days, with how you will know that it worked"},
+    "asked_for": {"ask": "What you want from the reader: a contract, a loan, a partner, a decision"}
+  }
+}

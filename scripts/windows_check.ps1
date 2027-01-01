@@ -157,7 +157,17 @@ try {
         Assert $passed 'the tests of the starter failed'
         $board = Dev project new Shop --goal 'Sell tea' --workflow full-stack-app --workspace site
         Assert ($board.tasks.Count -eq 9 -and @($board.ready).Count -eq 1) 'the project did not start with its tasks'
-        Assert ((Dev stack --setup).made.Count -eq 5) 'the agent stack was not set up'
+        Assert ((Dev stack --setup).made.Count -eq 8) 'the agent stack was not set up'
+    }
+    Step 'Make a workstation, run its tests and fill documents' {
+        $made = Dev station new shop "$dir/shop" --stack full-stack-python --goal 'Sell tea' --tools=+git
+        Assert ((Test-Path "$dir/shop/AGENTS.md") -and @($made.project.ready).Count -eq 1) 'the workstation was not made with its plan'
+        Assert ((Dev station run shop python-test).state -eq 'passed') 'the tests of the workstation failed'
+        $null = Dev package facts delaware-c-corporation --out "$dir/facts.json"
+        $filled = Dev package fill delaware-c-corporation "$dir/facts.json" --workspace shop --blanks --html
+        Assert ((Test-Path "$dir/shop/documents/3-bylaws.html") -and $filled.blank.Count -gt 20) 'the documents were not written'
+        $tax = Dev workshop run algorithm:delaware-franchise-tax authorized=10000000 par=0.0001 issued=8000000 assets=10000
+        Assert ([double]$tax.output[0] -eq 85165 -and [double]$tax.output[1] -eq 400) 'the franchise tax is wrong'
     }
     Step 'Back up, verify and restore' {
         $null = Poi backup-keygen --key "$dir/backup.key"

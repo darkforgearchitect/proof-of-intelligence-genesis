@@ -1,0 +1,22 @@
+{
+  "title": "Security assessment",
+  "summary": "Papers for an authorized security test: written permission with scope, rules of engagement, report and disclosure letter",
+  "review": "The owner of the systems must sign the permission before any test starts, and a lawyer should review it.",
+  "fields": {
+    "tester": {"ask": "Full legal name of the company that tests"},
+    "tester_contact": {"ask": "Name, telephone and email of the lead tester"},
+    "owner": {"ask": "Full legal name of the company that owns the systems"},
+    "owner_signer": {"ask": "Name and title of the person who may give this permission"},
+    "emergency_contact": {"ask": "Who at the owner can be reached day and night during the test"},
+    "targets": {"ask": "Systems in scope, exactly: addresses, domains, contracts with chain, repositories with commit. One per line starting with a dash"},
+    "excluded": {"ask": "What must not be touched, one per line starting with a dash"},
+    "third_parties": {"ask": "Hosting and other providers involved, and their permission, or: none"},
+    "start": {"ask": "First day of testing", "kind": "date"},
+    "end": {"ask": "Last day of testing", "kind": "date"},
+    "allowed_hours": {"ask": "Hours and time zone in which tests may run"},
+    "allowed_methods": {"ask": "Methods that are allowed, one per line starting with a dash"},
+    "source_addresses": {"ask": "Addresses from which the tests come"},
+    "data_rule": {"ask": "What happens with data that is seen, and when it is deleted"},
+    "disclosure_days": {"ask": "Days until results may be published, if at all", "kind": "number", "example": "90"}
+  }
+}

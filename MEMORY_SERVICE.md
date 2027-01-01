@@ -45,6 +45,10 @@ python examples/ollama_memory_chat.py --model qwen3:1.7b "What database did we c
 | `project_create`, `project_status`, `project_add`, `project_update` | Works on [projects](WORKSHOP.md#projects) with tasks and quality gates |
 | `tool_run` | Runs a built-in or accepted program of the workshop; off unless you add `serve --allow-tools` |
 | `workspace_files`, `workspace_read`, `workspace_write` | Uses [folders you opened](WORKSHOP.md#limits-of-a-workspace); off unless you add `serve --allow-workspaces` |
+| `station_options`, `station_create`, `station_show`, `station_change` | Makes [workstations](WORKSTATIONS.md) with a chosen tech stack; off unless you add `serve --allow-stations FOLDER` |
+| `station_run` | Runs a fixed command of a workstation; also needs `serve --allow-commands` |
+| `package_fill` | Writes [documents](WORKSTATIONS.md#documents) as drafts into a workspace or workstation |
+| `market_snapshot` | Shows the crypto market now; off unless you add `serve --allow-market` |
 | `observer_report` | Lists what needs a person |
 | `memory_add_image`, `memory_add_audio` | Reads a file into notes; off unless you [turn it on](VISION_AND_SPEECH.md#files) |
 

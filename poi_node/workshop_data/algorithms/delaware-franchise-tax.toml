@@ -1,0 +1,27 @@
+name = "delaware franchise tax"
+goal = "Give the yearly Delaware franchise tax of a stock corporation in dollars by both official methods: authorized shares, then assumed par value capital. The lower one may be paid."
+rules = ["Give one number of authorized shares and one par value for each class of stock, in the same order.", "Assets are the total gross assets and issued is the number of all issued shares.", "Rates as published by the Delaware Division of Corporations and read in January 2027. The examples on its page are among the tests.", "The annual report fee of 50 dollars is not included."]
+output = "list of number"
+[inputs]
+authorized = "list of integer"
+par = "list of number"
+issued = "integer"
+assets = "number"
+[[tests]]
+inputs = { authorized = [1000000, 250000], par = [1.0, 5.0], issued = 485000, assets = 1000000.0 }
+output = [10790.0, 1600.0]
+[[tests]]
+inputs = { authorized = [10005], par = [0.01], issued = 1000, assets = 0.0 }
+output = [335.0, 400.0]
+[[tests]]
+inputs = { authorized = [100000], par = [0.01], issued = 1000, assets = 500.0 }
+output = [1015.0, 400.0]
+[[tests]]
+inputs = { authorized = [5000], par = [0.01], issued = 1000, assets = 500.0 }
+output = [175.0, 400.0]
+[[tests]]
+inputs = { authorized = [10000000], par = [0.0001], issued = 8000000, assets = 10000.0 }
+output = [85165.0, 400.0]
+[[tests]]
+inputs = { authorized = [10000000000], par = [1.0], issued = 1000, assets = 500.0 }
+output = [200000.0, 200000.0]

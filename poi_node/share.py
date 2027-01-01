@@ -23,6 +23,7 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from .memory_service import NAME, MemoryService
+from .security_scan import refuse_personal
 from .trust import canonical
 
 FORMAT = 'poi-share-v1'
@@ -216,8 +217,9 @@ def receive(service, key, peers, paths):
             number, notes = payload['number'], payload['notes']
             if not isinstance(number, int) or not 0 < number < (time.time() + 86400) * 1e6 or not isinstance(notes, list) or len(notes) > NOTE_LIMIT or not all(isinstance(note, dict) and isinstance(note.get('subject'), str) and 0 < len(note['subject'].strip()) <= 200 and isinstance(note.get('text'), str) and 0 < len(note['text'].strip()) <= 10000 for note in notes):
                 raise ShareError('its contents are not valid')
+            refuse_personal(*(text for note in notes for text in (note['subject'], note['text'])))
             opened.append((number, names[card], notes, path))
-        except (ShareError, OSError, KeyError) as error:
+        except (ShareError, ValueError, OSError, KeyError) as error:
             skipped.append({'file': path.name, 'why': str(error)})
     for number, name, notes, path in sorted(opened, key=lambda item: item[0]):
         if number <= peers.all()[name]['received']:

@@ -1,0 +1,16 @@
+name = "sales scenarios"
+goal = "Give the profit or loss in dollars for each assumed number of sold units, in the same order. These are scenarios, not forecasts: start with 0 units."
+rules = ["The result is units times what is left of the price after the fee in percent and the variable cost, minus the fixed costs.", "Taxes are not included."]
+output = "list of number"
+[inputs]
+fixed = "number"
+price = "number"
+variable = "number"
+fee_percent = "number"
+units = "list of integer"
+[[tests]]
+inputs = { fixed = 20000.0, price = 50.0, variable = 2.0, fee_percent = 5.0, units = [0, 100, 440, 1000] }
+output = [-20000.0, -15450.0, 20.0, 25500.0]
+[[tests]]
+inputs = { fixed = 0.0, price = 3.0, variable = 4.0, fee_percent = 0.0, units = [5] }
+output = [-5.0]

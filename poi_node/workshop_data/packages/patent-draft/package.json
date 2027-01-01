@@ -1,0 +1,24 @@
+{
+  "title": "Patent draft",
+  "summary": "From an invention to a draft provisional application: disclosure, prior art search log, description, first claims and filing checklist for the United States",
+  "review": "A registered patent attorney or agent must review it before you file it. A weak description cannot be repaired later.",
+  "fields": {
+    "title": {"ask": "Short technical title of the invention, without a brand name"},
+    "inventors": {"ask": "Names of the people who conceived the invention. An AI cannot be an inventor"},
+    "inventor_residence": {"ask": "City and state or country in which each inventor lives"},
+    "owner": {"ask": "Who owns or will own the rights"},
+    "field_of_use": {"ask": "Technical field, in one sentence"},
+    "problem": {"ask": "What does not work well today, and why"},
+    "known_solutions": {"ask": "What others already do about it, with sources"},
+    "summary": {"ask": "The invention in three to six sentences: what it does and how"},
+    "novel_features": {"ask": "What exactly is new compared with the known solutions"},
+    "detailed_description": {"ask": "How to build and use it, so that a skilled person can repeat it without asking. Include materials, sizes, ranges, steps and the best way you know"},
+    "variations": {"ask": "Other ways to build it, other materials, and ranges that also work"},
+    "results": {"ask": "What was measured or only simulated or only expected, each marked as such"},
+    "drawings": {"ask": "List of figures with one sentence for each"},
+    "broad_claim": {"ask": "The invention in one sentence with only the parts it cannot do without"},
+    "narrow_features": {"ask": "Useful details that later claims can add, one per line starting with a dash"},
+    "first_disclosure": {"ask": "Date and place of the first publication, offer, sale or public use, or: none"},
+    "funding": {"ask": "Grants, employers or contracts that may have rights, or: none"}
+  }
+}

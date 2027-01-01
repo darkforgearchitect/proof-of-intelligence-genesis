@@ -10,9 +10,10 @@ from . import intent as intents, project as rules_of
 from .conversation import converse
 from .developer import develop
 from .ollama import OllamaError
+from .paths import relative
 from .personas import RULES, STACK, slug
 from .verifier import problems
-from .workshop import QUALITY, judge, relative
+from .workshop import QUALITY, judge
 
 OUTLINE = re.compile(r'^\s*(?:async def|def|class|function|const|export|func|fn|pub|impl|struct|type|CREATE|@\w+)\b.*|^[A-Z][A-Z_]+ = .*', re.MULTILINE)
 MOST_PLANNED = 10
@@ -45,9 +46,10 @@ def plan(service, crew, name, tries=3):
     board = service.projects.status(name)
     if board['tasks']:
         raise ValueError(f'{name} already has tasks. Add single ones with: dev project task')
-    agents, languages = {persona['name']: persona['title'] for persona in service.personas.all()}, {language['name']: language['title'] for language in service.languages.all()}
+    station = service.stations.crew_of(name) or {}
+    agents, languages = {persona['name']: persona['title'] for persona in service.personas.all()}, {language['name']: language['title'] for language in service.languages.all() if not station.get('languages') or language['name'] in station['languages']}
     ollama, model = crew.of('project-manager')
-    workers = [member for names in STACK.values() for member in names if member in agents]
+    workers = [member for member in station.get('agents') or dict.fromkeys(member for names in STACK.values() for member in names) if member in agents]
     shape = {'type': 'object', 'required': ['tasks'], 'properties': {'tasks': {'type': 'array', 'minItems': 1, 'maxItems': MOST_PLANNED, 'items': {
         'type': 'object', 'required': ['title', 'agent', 'task', 'needs', 'language'], 'properties': {
             'title': {'type': 'string'}, 'agent': {'type': 'string', 'enum': workers}, 'task': {'type': 'string'}, 'needs': {'type': 'array', 'items': {'type': 'integer'}},
@@ -56,7 +58,7 @@ def plan(service, crew, name, tries=3):
     messages = [{'role': 'system', 'content': f'{persona["instructions"]}\n\n{RULES}\n\nAgents: {", ".join(f"{worker} ({agents[worker]})" for worker in workers)}.\n\n'
                  f'Answer with JSON only: 3 to {MOST_PLANNED} tasks in working order. "task" says in one or two sentences what to make. "needs" lists the numbers of earlier tasks, counted from 1. '
                  '"language" is the programming language when the result is one program file, else "none". "file" is where that program belongs, such as "stock.py", and empty otherwise. Code is written by a developer or engineer, one file per task, and tested and reviewed afterwards.'},
-                {'role': 'user', 'content': f'Project: {board["title"]}\nGoal: {board["goal"]}'}]
+                {'role': 'user', 'content': f'Project: {board["title"]}\nGoal: {board["goal"]}' + (f'\nTools: {", ".join(station["tools"])}' if station.get('tools') else '')}]
     for attempt in range(1, tries + 1):
         reply = ollama.post('/api/chat', {'model': model, 'messages': messages, 'stream': False, 'think': False, 'format': shape, 'options': {'num_predict': min(2000, ollama.context // 2), 'temperature': 0.2}})
         text = ((reply.get('message') or {}).get('content') or '').strip()
