@@ -99,13 +99,13 @@ try {
         @('ruby', 'rb', "require 'json'`nputs JSON.generate([1])", "require 'json'`nJSON.prase('1')"),
         @('rails', 'rb', "class Post < ApplicationRecord`n  has_many :comments`nend", "class Post < ApplicationRecord`n  has_lots :comments`nend"),
         @('django', 'py', "from django.db import models`nclass Post(models.Model):`n    title = models.CharField(max_length=9)", "from django.db import models`nclass Post(models.Model):`n    title = models.CharFeild(max_length=9)"))) {
-        $name, $extension, $right, $wrong = $case
-        if (-not $tools.$name.installed) { Write-Host "SKIP  Check $name code: $name is not installed"; continue }
-        Step "Check $name code against the installed version" {
+        $language, $extension, $right, $wrong = $case
+        if (-not $tools.$language.installed) { Write-Host "SKIP  Check $language code: $language is not installed"; continue }
+        Step "Check $language code against the installed version" {
             Set-Content -Path "$dir/right.$extension" -Value $right
             Set-Content -Path "$dir/wrong.$extension" -Value $wrong
-            $null = Invoke-Module 0 'dev' @('verify', "$dir/right.$extension", '--language', $name, '--no-scanners')
-            $null = Invoke-Module 1 'dev' @('verify', "$dir/wrong.$extension", '--language', $name, '--no-scanners')
+            $null = Invoke-Module 0 'dev' @('verify', "$dir/right.$extension", '--language', $language, '--no-scanners')
+            $null = Invoke-Module 1 'dev' @('verify', "$dir/wrong.$extension", '--language', $language, '--no-scanners')
         }
     }
     Step 'Share a lesson with another computer' {
