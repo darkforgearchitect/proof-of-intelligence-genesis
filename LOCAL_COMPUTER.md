@@ -38,6 +38,17 @@ python -m poi_node.live_http --team
 
 Some models think before every answer, even when asked not to. PoI gives them room for that, which makes them slow.
 
+Measured once on a 4-core Linux machine without graphics, Python only, with `--run-tests`:
+
+| Model | Disk | Programs | Questions | Tools | Minutes |
+|---|---|---|---|---|---|
+| `HammerAI/gemma-4-e4b-heretic` | 5.3 GB | 2 of 2 | 5 of 5 | yes | 3 |
+| `Maternion/mimo-v2.6-heretic:9b` | 6.5 GB | 2 of 2 | 4 of 5 | yes | 2 |
+| `R4C3R/qwen2.5-3b-heretic` (not compressed) | 6.2 GB | 1 of 2 | 5 of 5 | yes | 3 |
+| `richardyoung/deepseek-r1-0528-qwen3-8b-heretic` | 5.0 GB | 1 of 2 | 3 of 5 | no | 37 |
+
+The last one thinks at length: two questions and one program ran out of room or time. In a conversation between the first two, both spoke in turn, and one gave wrong advice about Git with confidence. Your results will differ.
+
 ## Stay healthy
 
 ```powershell

@@ -4,6 +4,7 @@ import io
 import json
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -58,8 +59,9 @@ class FakeOllama:
                 body = json.dumps(document).encode()
                 self.send_response(status)
                 self.send_header('Content-Length', str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
+                with contextlib.suppress(ConnectionError):  # a test stopped waiting
+                    self.end_headers()
+                    self.wfile.write(body)
         self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         self.url = f'http://127.0.0.1:{self.server.server_port}'
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -231,6 +233,11 @@ class ModelDifferenceTests(Temporary):
         Ollama(fake.url).post('/api/chat', ask('endless'), patient=False)  # only its speed matters
         self.assertEqual(allowed, [200])
 
+    def test_a_model_that_is_too_slow_is_named_as_such(self):
+        fake = self.serve(slow={'reply': lambda asked: time.sleep(1) or 'Yes.'})
+        with self.assertRaisesRegex(OllamaError, r'within 0.2 seconds. The model may be too slow'):
+            Ollama(fake.url, timeout=0.2).post('/api/chat', {'model': 'slow:latest', 'messages': []})
+
     def test_a_model_without_tools_can_still_talk(self):
         fake = self.serve(plain={'tools': False})
         with MemoryService(self.state, agent='user') as service:
@@ -248,7 +255,7 @@ class TrialTests(Temporary):
         self.assertIn('2 of 2 programs passed their tests', done['results']['coder:latest']['summary'])
         self.assertIn('huge:latest', done['left_out'])
         self.assertEqual(teams.read(self.state)['agents'], {'default': 'talker:latest', 'developer': 'coder:latest', 'engineer': 'coder:latest'})
-        self.assertLessEqual(len([name for name in fake.loaded if name != 'words:latest']), 1)
+        self.assertEqual(fake.loaded, ['words:latest'])  # the last one leaves too, so that it is not in the way of the chosen one
         with MemoryService(self.state) as service:
             self.assertEqual(service.lounge()['recent'], [])  # trials leave nothing in the real memory
         # Results are used again, until the model, the tasks or the way of judging change.
@@ -271,7 +278,7 @@ class TrialTests(Temporary):
         fake = self.serve(one={'reply': student()}, two={'reply': student()}, theirs={})
         fake.loaded.append('theirs:latest')
         self.assertEqual(self.dev(fake, 'trial', 'one', 'two', '--language', 'python')[0], 0)
-        self.assertEqual(fake.loaded, ['words:latest', 'theirs:latest', 'two:latest'])
+        self.assertEqual(fake.loaded, ['words:latest', 'theirs:latest'])
 
     def test_wrong_answers_do_not_count(self):
         fake = self.serve(one={'reply': lambda asked: '```python\nprint("1a2b")\n```'})

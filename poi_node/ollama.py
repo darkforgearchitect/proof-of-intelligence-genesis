@@ -85,6 +85,8 @@ class Ollama:
         except urllib.error.HTTPError as error:
             raise OllamaError(f'Ollama refused the request: {error.read(500).decode("utf-8", "replace")}') from error
         except (OSError, ValueError) as error:
+            if isinstance(error, TimeoutError) or isinstance(getattr(error, 'reason', None), TimeoutError):
+                raise OllamaError(f'Ollama is not answering at {self.url}: no answer within {timeout or self.timeout:g} seconds. The model may be too slow here for a request this long') from error
             raise OllamaError(f'Ollama is not answering at {self.url}: {error}') from error
         if not isinstance(document, dict):
             raise OllamaError('Ollama returned an unexpected reply')

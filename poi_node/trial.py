@@ -184,6 +184,7 @@ def run(state, url, store, models=(), languages=(), run_tests=False, again=False
     if not names:
         raise ValueError('no chat model is installed; install one, e.g. ollama pull gemma4:e2b')
     languages, room, results, left_out = usable(store, languages), tuner.memory()[0] - tuner.reserve(), {}, {}
+    tried = []
     for name in dict.fromkeys(names):
         wanted = key(languages, run_tests, tags.get(name))
         known = team.read(state)['trials'].get(name)
@@ -195,9 +196,12 @@ def run(state, url, store, models=(), languages=(), run_tests=False, again=False
             left_out[name] = f'needs more than the {room / GB:.0f} GB of memory that can be used'
             continue
         client, _ = tuner.tuned(state, name, context, url)
+        tried.append(name)
         crew.make_room(client, name, names)
         result = {**measure(client, name, store, languages, run_tests, say), 'key': wanted, 'at': int(time.time())}
         document = team.read(state)
         document['trials'][name] = results[name] = result
         team.write(state, document)
+    if tried:  # else the last one would stay in memory next to the model that is used now
+        crew.make_room(look, '', tried)
     return {'languages': languages, 'results': results, 'left_out': left_out, 'best': choose(results) if results else {}}
