@@ -1,5 +1,6 @@
 __pycache__/
 *.pyc
+*.egg-info/
 *.db
 *.db-shm
 *.db-wal

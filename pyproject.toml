@@ -10,6 +10,11 @@ dependencies = []
 [project.optional-dependencies]
 trust = ["cryptography>=42"]
 browser = ["playwright>=1.49"]
+# TensorFlow 2.22 does not start with NumPy 2.6, and does not say so in its own requirements.
+simulation = ["cirq-core>=1.5", "qsimcirq>=0.22", "openfermion>=1.7", "ply>=3.11", "numpy<2.6"]
+tensorflow = ["tensorflow-cpu>=2.20; sys_platform != 'darwin'", "tensorflow>=2.20; sys_platform == 'darwin'", "cirq-core>=1.5", "numpy<2.6"]
+# Linux and macOS, Python 3.11 or 3.12, in an environment of its own: it needs older versions than the two above.
+tfq = ["tensorflow-quantum==0.7.6", "tensorflow==2.18.1"]
 [tool.setuptools.packages.find]
 include = ["poi_node*"]
 [tool.setuptools.package-data]

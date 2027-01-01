@@ -35,12 +35,14 @@ def build_parser():
     serve.add_argument('--read-only', action='store_true', help='hide the tools that save anything')
     serve.add_argument('--media', help='the only folder from which tools may read images and recordings')
     serve.add_argument('--allow-code-check', action='store_true', help='let tools compile code they send with the compilers on this computer')
+    serve.add_argument('--allow-simulation', action='store_true', help='let tools run simulations on this computer')
     commands.add_parser('add-image', help='describe a PNG, JPEG or WebP image and save it as a note').add_argument('file')
     commands.add_parser('add-audio', help='transcribe a WAV recording and save it as notes').add_argument('file')
     chat = commands.add_parser('chat', help='talk with a local Ollama model that uses this memory')
     chat.add_argument('message', nargs='?', help='leave out for a conversation')
     chat.add_argument('--chat-model', required=True, help='e.g. gemma4:e2b')
     chat.add_argument('--persona', default='assistant', help='see the personas command')
+    chat.add_argument('--allow-simulation', action='store_true', help='let the model run simulations on this computer')
     personas = commands.add_parser('personas', help='list the roles the chat model can take, or save your own')
     personas.add_argument('--save', metavar='TITLE')
     personas.add_argument('--instructions', help='who the model should be; needed with --save')
@@ -176,7 +178,7 @@ def main(argv=None):
         if media and not Path(media).is_dir():
             raise ValueError(f'no media folder at {media}')
         perception = Perception(args.vision_model, args.speech_model, args.ollama_url, context=args.context)
-        with MemoryService(args.state, args.namespace, args.agent, embedder, getattr(args, 'read_only', False), perception, media, getattr(args, 'allow_code_check', False)) as service:
+        with MemoryService(args.state, args.namespace, args.agent, embedder, getattr(args, 'read_only', False), perception, media, getattr(args, 'allow_code_check', False), getattr(args, 'allow_simulation', False)) as service:
             if args.command == 'serve':
                 if args.agent == 'user':
                     raise ValueError('choose another --agent name: "user" is you')

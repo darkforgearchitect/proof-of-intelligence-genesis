@@ -6,7 +6,7 @@ from .personas import RULES
 
 ROUNDS = 4
 # Reading is done before the model starts, because small models often forget to look.
-TOOLS = ('memory_search', 'memory_remember', 'message_send', 'message_inbox', 'observer_report', 'lesson_share')
+TOOLS = ('memory_search', 'memory_remember', 'message_send', 'message_inbox', 'observer_report', 'lesson_share', 'simulate')
 
 
 def trim(history, limit=CONTEXT):
