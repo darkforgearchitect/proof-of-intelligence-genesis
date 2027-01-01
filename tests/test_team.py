@@ -52,7 +52,7 @@ class FakeOllama:
                 if asked.get('tools') and not model.get('tools', True):
                     return self.answer(400, {'error': f'{name} does not support tools'})
                 reply = model['reply'](asked) if 'reply' in model else f'{name} says hello.'
-                self.answer(200, {'message': {'role': 'assistant', **({'content': reply} if isinstance(reply, str) else reply)}, 'eval_count': 50, 'eval_duration': int(50 / model.get('speed', 10) * 1e9)})
+                self.answer(200, {'message': {'role': 'assistant', **({'content': reply} if isinstance(reply, str) else reply)}, 'eval_count': 50, 'eval_duration': int(50 / model.get('speed', 10) * 1e9), 'prompt_eval_count': 500, 'prompt_eval_duration': 10**9})
 
             def answer(self, status, document):
                 body = json.dumps(document).encode()
@@ -182,6 +182,19 @@ class TeamTests(Temporary):
         team = teams.Team(self.state)
         team.agents = {'default': 'a', 'developer': 'b'}
         self.assertEqual([(client.context, client.options) for client, _ in map(team.member, 'ab')], [(8192, {}), (2048, {'num_thread': 4})])
+
+    def test_every_model_of_the_team_is_tuned(self):
+        fake = self.serve(talker={}, coder={})
+        self.assertEqual(self.dev(fake, 'tune', '--team')[0], 1)  # nobody has a model yet
+        self.assign(fake, default='talker', developer='coder')
+        tuner.write(self.state, {**tuner.read(self.state), 'chosen': {'model': 'mine', 'context': 2048, 'options': {}}})
+        code, done, errors = self.dev(fake, 'tune', '--team')
+        self.assertEqual((code, set(done)), (0, {'talker:latest', 'coder:latest'}), errors)
+        kept = tuner.read(self.state)
+        self.assertEqual((set(kept['models']), kept['chosen']['model']), ({'talker:latest', 'coder:latest'}, 'mine'))  # the default stays
+        self.assertIn(('unload', 'talker:latest'), fake.log)
+        self.assertEqual(self.dev(fake, 'tune', '--reset')[0], 0)
+        self.assertEqual(tuner.read(self.state)['models'], {})
 
     def test_the_live_page_uses_the_team(self):
         fake = self.serve(talker={}, coder={'reply': lambda asked: '```python\nprint(1)\n```'})
