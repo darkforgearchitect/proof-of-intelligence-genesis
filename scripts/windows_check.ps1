@@ -116,9 +116,9 @@ try {
     $ready = @((& $Python -m poi_node.simulate status | Out-String | ConvertFrom-Json).ready)
     if ($ready -contains 'qudit') {
         Step "Simulate and check ($($ready -join ', '))" {
-            foreach ($name in $ready | Where-Object { $_ -ne 'circuit' }) {
-                $report = & $Python -m poi_node.simulate --state $state run $name | Out-String | ConvertFrom-Json
-                Assert ($report.verdict -eq 'agrees') "$name did not agree with its checks"
+            foreach ($experiment in $ready | Where-Object { $_ -ne 'circuit' }) {
+                $report = & $Python -m poi_node.simulate --state $state run $experiment | Out-String | ConvertFrom-Json
+                Assert ($report.verdict -eq 'agrees') "$experiment did not agree with its checks"
             }
         }
     } else { Write-Host 'SKIP  Simulations: the simulation extra is not installed (see SIMULATION.md)' }
