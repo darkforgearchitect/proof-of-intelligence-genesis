@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Notes</title>
+<style>
+  :root { color-scheme: dark light; font: 1rem/1.5 system-ui, sans-serif }
+  body { max-width: 40rem; margin: 2rem auto; padding: 0 1rem }
+  form { display: flex; gap: .5rem; flex-wrap: wrap }
+  input { flex: 1 1 12rem }
+  input, button { font: inherit; padding: .5rem }
+  li { display: flex; justify-content: space-between; gap: 1rem; padding: .25rem 0; overflow-wrap: anywhere }
+  ul { padding: 0 }
+</style>
+<h1>Notes</h1>
+<form>
+  <label for="text">New note</label>
+  <input id="text" required maxlength="500" autocomplete="off">
+  <button>Add</button>
+</form>
+<p role="status" id="state">Loading…</p>
+<ul id="notes"></ul>
+<script type="module" src="/app.js"></script>
+</html>

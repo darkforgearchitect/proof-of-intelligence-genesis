@@ -1,0 +1,33 @@
+{
+  "title": "Client contracts",
+  "summary": "Papers for work with a client: mutual NDA, services agreement, statement of work, change order, acceptance and invoice",
+  "review": "A lawyer in the state whose law applies must review it before you sign it.",
+  "fields": {
+    "provider": {"ask": "Full legal name of your company"},
+    "provider_type": {"ask": "Its legal form and state", "example": "a Delaware corporation"},
+    "provider_address": {"ask": "Address of your company"},
+    "provider_signer": {"ask": "Name and title of the person who signs for your company"},
+    "client": {"ask": "Full legal name of the client"},
+    "client_type": {"ask": "Legal form and state or country of the client"},
+    "client_address": {"ask": "Address of the client"},
+    "client_signer": {"ask": "Name and title of the person who signs for the client"},
+    "start_date": {"ask": "Date on which the agreement starts", "kind": "date"},
+    "governing_law": {"ask": "State whose law applies", "example": "California"},
+    "courts": {"ask": "County and state whose courts decide", "example": "San Diego County, California"},
+    "purpose": {"ask": "What the two will work on or discuss, in one sentence"},
+    "deliverables": {"ask": "What the client receives, one item per line starting with a dash"},
+    "acceptance_criteria": {"ask": "How both can tell that it is done, one test per line starting with a dash"},
+    "out_of_scope": {"ask": "What is not included"},
+    "client_duties": {"ask": "What the client has to provide, and by when"},
+    "milestones": {"ask": "Milestones with dates"},
+    "fee": {"ask": "Total fee in dollars", "kind": "number"},
+    "payment_schedule": {"ask": "When which part is due", "example": "40% at the start, 60% on acceptance"},
+    "hourly_rate": {"ask": "Rate per hour for extra work in dollars", "kind": "number"},
+    "payment_days": {"ask": "Days until an invoice is due", "kind": "number", "example": "30"},
+    "liability_cap": {"ask": "Most that either side owes in dollars, often the fees of 12 months", "kind": "number"},
+    "invoice_number": {"ask": "Number of the first invoice", "example": "2027-001"},
+    "invoice_date": {"ask": "Date of the first invoice", "kind": "date"},
+    "invoice_text": {"ask": "What the first invoice is for"},
+    "invoice_amount": {"ask": "Amount of the first invoice in dollars", "kind": "number"}
+  }
+}

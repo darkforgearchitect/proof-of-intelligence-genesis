@@ -1,0 +1,18 @@
+{
+  "python": {"title": "Python", "find": "{python}", "install": "winget install -e --id Python.Python.3.13", "commands": {"test": ["{python}", "-m", "unittest", "discover", "-s", "tests"]}},
+  "django": {"title": "Django", "find": "{python}", "module": "django", "install": "dev station setup NAME", "packages": ["django"], "commands": {"check": ["{python}", "manage.py", "check"], "test": ["{python}", "manage.py", "test"]}},
+  "cirq": {"title": "Cirq", "find": "{python}", "module": "cirq", "install": "dev station setup NAME", "packages": ["cirq-core"], "commands": {}},
+  "ruff": {"title": "Ruff, a Python linter", "find": "{python}", "module": "ruff", "install": "dev station setup NAME", "packages": ["ruff"], "commands": {"check": ["{python}", "-m", "ruff", "check", "--no-cache", "."]}},
+  "bandit": {"title": "Bandit, a Python security scanner", "find": "{python}", "module": "bandit", "install": "dev station setup NAME", "packages": ["bandit"], "commands": {"scan": ["{python}", "-m", "bandit", "-q", "-r", ".", "-x", "./.venv,./tests"]}},
+  "slither": {"title": "Slither, a Solidity security scanner", "find": "{python}", "module": "slither", "install": "dev station setup NAME", "packages": ["slither-analyzer"], "commands": {"scan": ["{python}", "-m", "slither", "."]}},
+  "node": {"title": "Node.js", "find": "node", "install": "winget install -e --id OpenJS.NodeJS.LTS", "commands": {"test": ["node", "--test"]}},
+  "go": {"title": "Go", "find": "go", "install": "winget install -e --id GoLang.Go", "commands": {"test": ["go", "test", "./..."], "vet": ["go", "vet", "./..."], "build": ["go", "build", "-o", "build/", "./..."]}},
+  "rust": {"title": "Rust with Cargo", "find": "cargo", "install": "winget install -e --id Rustlang.Rustup", "commands": {"test": ["cargo", "test", "--offline"], "build": ["cargo", "build", "--offline"]}},
+  "ruby": {"title": "Ruby", "find": "ruby", "install": "winget install -e --id RubyInstallerTeam.RubyWithDevKit.3.4", "commands": {"test": ["ruby", "-Itest", "-e", "Dir['test/**/*_test.rb'].sort.each { |file| require './' + file }"]}},
+  "rails": {"title": "Ruby on Rails", "find": "rails", "install": "gem install rails", "commands": {"test": ["ruby", "bin/rails", "test"]}},
+  "flutter": {"title": "Flutter", "find": "flutter", "install": "See https://docs.flutter.dev/get-started/install/windows", "commands": {"test": ["flutter", "test"], "analyze": ["flutter", "analyze"]}},
+  "foundry": {"title": "Foundry (Forge and Anvil)", "find": "forge", "install": "Download the Windows build from https://github.com/foundry-rs/foundry/releases and add its folder to PATH", "commands": {"test": ["forge", "test"], "build": ["forge", "build"]}},
+  "git": {"title": "Git", "find": "git", "install": "winget install -e --id Git.Git", "commands": {"status": ["git", "status", "--short"], "changes": ["git", "--no-pager", "diff", "--no-ext-diff", "--stat"]}},
+  "nasm": {"title": "NASM", "find": "nasm", "install": "winget install -e --id NASM.NASM", "commands": {}},
+  "postgresql": {"title": "PostgreSQL client", "find": "psql", "install": "winget install -e --id PostgreSQL.PostgreSQL.17", "commands": {}}
+}

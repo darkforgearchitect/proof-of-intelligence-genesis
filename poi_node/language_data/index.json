@@ -172,6 +172,7 @@
     "name": "cirq",
     "title": "Cirq",
     "aliases": [],
+    "part_of": "python",
     "extension": ".py",
     "use": "Quantum circuits in Python, with Google's library",
     "guide": [
@@ -191,6 +192,7 @@
     "name": "qiskit",
     "title": "Qiskit",
     "aliases": ["qis kit"],
+    "part_of": "python",
     "extension": ".py",
     "use": "Quantum circuits in Python, with IBM's library",
     "guide": [
@@ -308,6 +310,7 @@
     "name": "flutter",
     "title": "Flutter",
     "aliases": [],
+    "part_of": "dart",
     "extension": ".dart",
     "use": "Apps for phone, desktop and web from one code base",
     "guide": [
@@ -322,5 +325,111 @@
     ],
     "install": "Follow https://docs.flutter.dev/install",
     "docs": "https://docs.flutter.dev/"
+  },
+  {
+    "name": "ruby",
+    "title": "Ruby",
+    "aliases": ["rb"],
+    "extension": ".rb",
+    "use": "Scripts, text work and web back ends",
+    "guide": [
+      "File.exists? and Dir.exists? no longer exist. Use File.exist? and Dir.exist?.",
+      "blank?, present?, presence and 5.minutes belong to Rails, not to Ruby. Use nil? and empty?.",
+      "Require each library you use, such as require \"json\" or require \"set\".",
+      "Start programs with system(\"git\", \"status\") or Open3.capture2e, never with one string that holds user data."
+    ],
+    "example": "example.rb",
+    "checks": [
+      {"tool": "ruby", "steps": [["ruby", "{ruby_checker}", "{file}"]], "proves": "syntax, and that the names, methods and number of arguments of Ruby's own library exist"}
+    ],
+    "run": {"start": ["ruby", "{file}"]},
+    "install": "winget install -e --id RubyInstallerTeam.RubyWithDevKit.3.4",
+    "docs": "https://docs.ruby-lang.org/en/"
+  },
+  {
+    "name": "rails",
+    "title": "Rails",
+    "aliases": ["ruby on rails", "ror"],
+    "part_of": "ruby",
+    "extension": ".rb",
+    "use": "Complete web applications in Ruby, with a database",
+    "guide": [
+      "Start each part with a comment that names its file, such as # app/models/post.rb.",
+      "An enum is written enum :status, { draft: 0, published: 1 }. The form enum status: {...} was removed.",
+      "Permit parameters with params.expect(post: [:title, :body]).",
+      "Use before_action, not before_filter, and status: :unprocessable_content when a form is not valid.",
+      "Add null: false, foreign keys and indexes in the migration, and load associations with includes to avoid one query per row.",
+      "Pass user data to queries as where(name: name) or where(\"name = ?\", name), never inside the text.",
+      "On Windows, Solid Queue needs its async mode, because Windows cannot fork: solid_queue_mode :async in config/puma.rb."
+    ],
+    "example": "example_rails.rb",
+    "checks": [
+      {"tool": "rails", "steps": [["ruby", "{ruby_checker}", "{file}", "rails"]], "proves": "syntax, and that the Rails names, class methods, migration steps, routes and number of arguments exist; the app is not started"}
+    ],
+    "install": "gem install rails",
+    "docs": "https://guides.rubyonrails.org/"
+  },
+  {
+    "name": "django",
+    "title": "Django",
+    "aliases": [],
+    "part_of": "python",
+    "extension": ".py",
+    "use": "Complete web applications in Python, with a database",
+    "guide": [
+      "Import the other files of your app relatively, as in from .models import Article.",
+      "Every ForeignKey and OneToOneField needs on_delete.",
+      "Write routes with path() from django.urls. django.conf.urls.url no longer exists.",
+      "Protect views that change something with login_required and require_POST, and check that the object belongs to request.user.",
+      "Use select_related or prefetch_related to avoid one query per row.",
+      "Read SECRET_KEY from the environment, and never turn DEBUG on in production."
+    ],
+    "example": "example_django.py",
+    "checks": [
+      {"tool": "django", "steps": [["{python}", "-P", "{checker}", "django", "{file}", "django"]], "needs": ["django"], "proves": "syntax, and that the Django names and arguments exist; the site is not started"}
+    ],
+    "install": "python -m pip install django",
+    "docs": "https://docs.djangoproject.com/"
+  },
+  {
+    "name": "javascript",
+    "title": "JavaScript",
+    "aliases": ["js", "nodejs", "node.js", "ecmascript"],
+    "extension": ".js",
+    "use": "Interactive web pages, and programs and servers with Node.js",
+    "guide": [
+      "Program arguments start at process.argv[2].",
+      "Put text from people or servers into a page with textContent, never innerHTML.",
+      "Use const and let, === and !==, and await every promise.",
+      "Check response.ok after fetch: an error status does not throw.",
+      "Pass arguments to execFile as a list; never build a shell command."
+    ],
+    "example": "example.js",
+    "checks": [
+      {"tool": "node", "steps": [["node", "--check", "{file}"]], "proves": "syntax only; names and types are not looked up"}
+    ],
+    "run": {"start": ["node", "{file}"]},
+    "install": "winget install -e --id OpenJS.NodeJS.LTS",
+    "docs": "https://developer.mozilla.org/docs/Web/JavaScript"
+  },
+  {
+    "name": "html",
+    "title": "HTML",
+    "aliases": ["html5", "web page"],
+    "extension": ".html",
+    "use": "Web pages, with their style and script in one file",
+    "guide": [
+      "Give html a lang, the head a title and a viewport, and every img an alt.",
+      "Every input, select and textarea needs a label; every button needs a text or aria-label.",
+      "Use button for actions and a for links, so that the keyboard works.",
+      "Put text from people into the page with textContent, never innerHTML.",
+      "Load nothing from other servers unless it is asked for."
+    ],
+    "example": "example.html",
+    "checks": [
+      {"tool": "PoI page check", "steps": [["{python}", "-P", "{checker}", "html", "{file}"]], "proves": "closed elements, unique ids, and names for images, fields and buttons; scripts and appearance are not checked"}
+    ],
+    "install": "Nothing to install: the check comes with PoI",
+    "docs": "https://developer.mozilla.org/docs/Web/HTML"
   }
 ]

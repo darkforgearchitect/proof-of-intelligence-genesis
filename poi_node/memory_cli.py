@@ -36,6 +36,11 @@ def build_parser():
     serve.add_argument('--media', help='the only folder from which tools may read images and recordings')
     serve.add_argument('--allow-code-check', action='store_true', help='let tools compile code they send with the compilers on this computer')
     serve.add_argument('--allow-simulation', action='store_true', help='let tools run simulations on this computer')
+    serve.add_argument('--allow-tools', action='store_true', help='let tools run programs of the workshop that are built in or that you accepted. They run with your rights, not in a sandbox')
+    serve.add_argument('--allow-workspaces', action='store_true', help='let tools read and write files in the folders you opened with "dev workspace add"')
+    serve.add_argument('--allow-stations', metavar='FOLDER', help='let tools make workstations: new project folders below this one, which they may then read and write')
+    serve.add_argument('--allow-commands', action='store_true', help='with --allow-stations, let tools run the fixed commands of a workstation, such as its tests. They run with your rights, not in a sandbox')
+    serve.add_argument('--allow-market', action='store_true', help='let tools ask CoinGecko what the crypto market shows now')
     commands.add_parser('add-image', help='describe a PNG, JPEG or WebP image and save it as a note').add_argument('file')
     commands.add_parser('add-audio', help='transcribe a WAV recording and save it as notes').add_argument('file')
     chat = commands.add_parser('chat', help='talk with a local Ollama model that uses this memory')
@@ -178,7 +183,8 @@ def main(argv=None):
         if media and not Path(media).is_dir():
             raise ValueError(f'no media folder at {media}')
         perception = Perception(args.vision_model, args.speech_model, args.ollama_url, context=args.context)
-        with MemoryService(args.state, args.namespace, args.agent, embedder, getattr(args, 'read_only', False), perception, media, getattr(args, 'allow_code_check', False), getattr(args, 'allow_simulation', False)) as service:
+        with MemoryService(args.state, args.namespace, args.agent, embedder, getattr(args, 'read_only', False), perception, media, getattr(args, 'allow_code_check', False), getattr(args, 'allow_simulation', False),
+                           getattr(args, 'allow_tools', False), getattr(args, 'allow_workspaces', False), getattr(args, 'allow_stations', None), getattr(args, 'allow_commands', False), getattr(args, 'allow_market', False)) as service:
             if args.command == 'serve':
                 if args.agent == 'user':
                     raise ValueError('choose another --agent name: "user" is you')

@@ -1,0 +1,1 @@
+{"title": "Command-line starter in Rust", "summary": "A working command-line tool with a library, clear errors, constant memory and tests, without other crates", "start": "cargo run -- README.md", "test": "cargo test"}

@@ -15,7 +15,8 @@ from .verifier import problems, verify
 
 ATTEMPTS = 4
 FENCE = re.compile(r'^[ \t]*```([^\n`]*)\n(.*?)(?:^[ \t]*```[ \t]*$|\Z)', re.MULTILINE | re.DOTALL)
-WRITE = 'When code is asked for, give the whole program in one fenced block marked with its language, then at most three sentences. Real tools will check it.'
+ROLE = 'You are a senior developer who writes correct, complete, secure code.'
+WRITE = 'When code is asked for, give the whole program in one fenced block marked with its language, then at most three sentences. You have no tools and cannot write files: the block is the program. Real tools will check it.'
 LESSON = 'Lesson, {}: {}'
 
 
@@ -35,12 +36,12 @@ def lessons_about(service, title, question, limit=2):
     return [item for item in found if item['subject'].startswith(LESSON.format(title, ''))][:limit]
 
 
-def develop(service, languages, ollama, model, task, wanted=None, intent=None, transcript=(), instructions='', run_tests=False, attempts=ATTEMPTS, scanners=True):
+def develop(service, languages, ollama, model, task, wanted=None, intent=None, transcript=(), instructions='', run_tests=False, attempts=ATTEMPTS, scanners=True, rules='', own=()):
     """Return {'reply','language','code','report','attempts','lessons'}. `language` is None when no code was written."""
     if not task.strip() or len(task) > 8000:
         raise ValueError('the task must be 1 to 8000 characters')
     language = languages.get(wanted) if wanted else None
-    system = [instructions or 'You are a senior developer who writes correct, complete, secure code.', WRITE, RULES]
+    system = [instructions or ROLE, *([rules] if rules else []), WRITE, RULES]
     if language:
         tool = version(language)
         system.append(f'Write {language["title"]}.' + (f' It will be checked with {tool}.' if tool else ''))
@@ -66,6 +67,9 @@ def develop(service, languages, ollama, model, task, wanted=None, intent=None, t
         if code is None:
             if best:
                 break  # it stopped writing code, so keep the last version
+            if intent and attempt < attempts:  # an intent always wants a program; other requests may be talk
+                messages = [*opening, {'role': 'assistant', 'content': text[:ollama.context]}, {'role': 'user', 'content': 'That holds no program. Give the whole program in one fenced block.'}]
+                continue
             return {'reply': text, 'language': None, 'code': None, 'report': None, 'attempts': attempt, 'used': used, 'lessons': []}
         language = written
         repeated, previous = code == previous, code
@@ -73,10 +77,10 @@ def develop(service, languages, ollama, model, task, wanted=None, intent=None, t
             problem = 'The answer was cut off because it was too long. Write a shorter program.'
             report = {'language': language['name'], 'verdict': 'failed', 'meaning': problem, 'compile': {'state': 'not checked', 'why': problem}, 'security': {'findings': [], 'scanners': []}, 'not_checked': []}
         else:
-            report = verify(languages, language['name'], code, intent, run_tests, scanners)
+            report = verify(languages, language['name'], code, intent, run_tests, scanners, own)
             fixed, slips = repair(language['name'], code) if report['compile']['state'] == 'failed' else (code, [])
             if slips:
-                report = {**verify(languages, language['name'], fixed, intent, run_tests, scanners), 'repaired': slips}
+                report = {**verify(languages, language['name'], fixed, intent, run_tests, scanners, own), 'repaired': slips}
                 text = f'```{language["name"]}\n{fixed}\n```\n\nPoI corrected this before the last check: {"; ".join(slips)}.'
                 code = fixed
             problem = problems(report)

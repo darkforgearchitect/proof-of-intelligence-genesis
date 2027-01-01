@@ -57,8 +57,9 @@ def record(state, what, why):
 
 def chosen(state, model=None):
     """The tuned {'model','context','options'} for this computer, or None. Another model needs its own tuning."""
-    found = read(state).get('chosen')
-    return found if found and model in (None, found['model']) else None
+    document = read(state)
+    found = document.get('chosen')
+    return found if found and model in (None, found['model']) else document.get('models', {}).get(model)
 
 
 def tuned(state, model=None, context=None, url=None, timeout=600, speech=False):
@@ -86,7 +87,7 @@ def measure(ollama, model, context, options, tokens=64):
     client = Ollama(ollama.url, ollama.timeout, context, options)
     text = f'{uuid.uuid4().hex} ' + ' '.join(WORDS[(i * i + i // 5) % len(WORDS)] for i in range(420))
     reply = client.post('/api/chat', {'model': model, 'stream': False, 'think': False, 'options': {'num_predict': tokens, 'temperature': 0},
-                                      'messages': [{'role': 'user', 'content': f'{text}\n\nWrite a story of at least 200 words that uses some of these words.'}]})
+                                      'messages': [{'role': 'user', 'content': f'{text}\n\nWrite a story of at least 200 words that uses some of these words.'}]}, patient=False)
     free = memory()[1]
     try:
         reading, writing = (reply[f'{part}_count'] / reply[f'{part}_duration'] * 1e9 for part in ('prompt_eval', 'eval'))
@@ -127,8 +128,11 @@ class Tuner:
         quick = [run for run in tried if run['write_per_second'] >= 5 and run['free_memory_gb'] * GB >= reserve()]
         return (quick[-1] if quick else min(tried, key=lambda run: run['seconds']))['model']
 
-    def tune(self, model=None):
-        """Measure, choose, then measure the choice against the starting point again before keeping it."""
+    def tune(self, model=None, default=True):
+        """Measure, choose, then measure the choice against the starting point again before keeping it.
+
+        With `default` off, the settings are kept for this model without making it the one used when none is named.
+        """
         began, hardware = time.monotonic(), detect(self.state)
         model = model or self.model()
         start = self._try(model, CONTEXT, {})
@@ -162,7 +166,9 @@ class Tuner:
                 settings, best, why = {'context': CONTEXT, 'options': {}}, before or start, 'the measured gain did not hold when measured again, so nothing changed'
         choice = {'model': model, **settings, 'write_per_second': best['write_per_second'], 'seconds': best['seconds'], 'ollama': self.ollama.get('/api/version').get('version')}
         document = read(self.state)
-        document.update(hardware=hardware, chosen=choice, measured=self.measured, tuned_at=int(time.time()))
+        document.update(hardware=hardware, measured=self.measured, tuned_at=int(time.time()), models={**document.get('models', {}), model: choice})
+        if default or not document.get('chosen') or document['chosen']['model'] == model:
+            document['chosen'] = choice
         write(self.state, document)
         record(self.state, f'tuned {model}: context {choice["context"]}, {choice["options"] or "automatic"}', why)
         return {'chosen': choice, 'why': why, 'minutes': round((time.monotonic() - began) / 60, 1), 'measured': self.measured, 'hardware': hardware}

@@ -1,0 +1,21 @@
+name = "break even"
+goal = "Say how many units must be sold to cover the fixed costs, or 0 when every sale makes the loss larger or nothing is left from it."
+rules = ["From each sale the fee in percent of the price and the variable cost of one unit are taken away.", "Round up to whole units.", "Taxes are not included."]
+output = "integer"
+[inputs]
+fixed = "number"
+price = "number"
+variable = "number"
+fee_percent = "number"
+[[tests]]
+inputs = { fixed = 20000.0, price = 50.0, variable = 2.0, fee_percent = 5.0 }
+output = 440
+[[tests]]
+inputs = { fixed = 100.0, price = 10.0, variable = 0.0, fee_percent = 0.0 }
+output = 10
+[[tests]]
+inputs = { fixed = 101.0, price = 10.0, variable = 0.0, fee_percent = 0.0 }
+output = 11
+[[tests]]
+inputs = { fixed = 100.0, price = 10.0, variable = 10.0, fee_percent = 0.0 }
+output = 0

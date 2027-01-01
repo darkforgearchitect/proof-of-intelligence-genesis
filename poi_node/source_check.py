@@ -1,6 +1,6 @@
 """Check one source file without running it. Started as a separate process, because it imports libraries.
 
-Usage: source_check.py KIND FILE [MODULE ...], where KIND is python, sql, wat, qasm or qsharp.
+Usage: source_check.py KIND FILE [MODULE ...], where KIND is python, django, sql, wat, qasm, qsharp or html.
 Prints what is wrong and exits with 1, or prints nothing and exits with 0.
 """
 import ast
@@ -10,6 +10,7 @@ import importlib.util
 import inspect
 import re
 import sys
+from html.parser import HTMLParser
 
 
 # Standard-library modules that open a window, a browser or a test run when imported.
@@ -32,15 +33,20 @@ def python(source, modules):
     portable = re.search(r'\b(?:sys\.platform|os\.name|platform\.\w+\(|hasattr\(|_WINDOWS\b)', source) is not None
     guarded = {id(inner) for node in nodes if isinstance(node, ast.Try) for inner in ast.walk(node)}
     imported = []
+    try:
+        with open('poi-own-modules.txt', encoding='utf-8') as names:
+            own = set(names.read().split())
+    except FileNotFoundError:
+        own = set()
     for node in nodes:
         if isinstance(node, ast.Import):
             imported += [(node, item.name.partition('.')[0]) for item in node.names]
         elif isinstance(node, ast.ImportFrom) and not node.level:
             imported.append((node, node.module.partition('.')[0]))
     for node, root in imported:
-        if root not in sys.stdlib_module_names and id(node) not in guarded and root != '__main__' and importlib.util.find_spec(root) is None:
+        if root not in own and root not in sys.stdlib_module_names and id(node) not in guarded and root != '__main__' and importlib.util.find_spec(root) is None:
             report(node, f'no module named {root!r} is installed here. Check that it really exists before you install it, or use the standard library')
-    modules = {*modules, *(sys.stdlib_module_names - NEVER_IMPORT)}
+    modules = {*modules, *(sys.stdlib_module_names - NEVER_IMPORT)} - own
     for node in nodes:
         if isinstance(node, ast.Import):
             for item in node.names:
@@ -50,6 +56,8 @@ def python(source, modules):
                     except ImportError as error:
                         if item.name.partition('.')[0] not in sys.stdlib_module_names:  # some exist on one system only
                             report(node, error)
+                    except Exception:  # it needs something this computer lacks, so nothing is known about it
+                        continue
                     else:
                         root = item.name.partition('.')[0]
                         known[item.asname or root] = module if item.asname else sys.modules[root]
@@ -65,6 +73,8 @@ def python(source, modules):
                 except ImportError:
                     if node.module in sys.modules and id(node) not in guarded:
                         report(node, f'{node.module} has no {item.name!r}{_instead(sys.modules[node.module], item.name)}')
+                except Exception:
+                    continue
     # A name bound more than once could be anything, so nothing is said about it.
     bound = [node.id for node in nodes if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load)]
     bound += [node.arg for node in nodes if isinstance(node, ast.arg)]
@@ -132,6 +142,23 @@ def _lacks(kind, name):
     return True
 
 
+def django(source, modules):
+    """Names and arguments as for Python, with Django started, plus queries on models that this file defines."""
+    from django.conf import settings
+    settings.configure(INSTALLED_APPS=[f'django.contrib.{name}' for name in ('admin', 'auth', 'contenttypes', 'sessions', 'messages', 'staticfiles', 'sites', 'flatpages', 'redirects', 'sitemaps', 'humanize')])
+    import django
+    django.setup()
+    from django.db.models import Manager
+    problems, tree = python(source, modules), ast.parse(source)
+    if re.search(r'\bobjects\s*[:=]|\bManager\b|as_manager|from_queryset', source):
+        return problems  # a manager of its own may have any method
+    own = {node.name for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute) and node.value.attr == 'objects' and isinstance(node.value.value, ast.Name) and node.value.value.id in own and not hasattr(Manager, node.attr):
+            problems.append(f'line {node.lineno}: {node.value.value.id}.objects has no {node.attr!r}{_instead(Manager, node.attr)}')
+    return problems
+
+
 def sql(source, _):
     import pglast
     try:
@@ -168,12 +195,106 @@ def qsharp(source, _):
     return []
 
 
+class Page(HTMLParser):
+    """Follows the elements of a page. Only what every browser agrees on is reported."""
+    EMPTY = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
+    OPTIONAL = {'html', 'head', 'body', 'p', 'li', 'dt', 'dd', 'option', 'optgroup', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'colgroup', 'caption', 'rt', 'rp'}
+    DRAWING = {'svg', 'math'}  # other rules hold inside these
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.open, self.ids, self.problems, self.seen, self.labels, self.fields, self.named, self.drawing = [], {}, [], set(), set(), [], [], 0
+
+    def report(self, text, line=None):
+        self.problems.append((line or self.getpos()[0], text))
+
+    def handle_starttag(self, tag, attributes):
+        line, given = self.getpos()[0], dict(attributes)
+        if name := given.get('id'):
+            if name in self.ids:
+                self.report(f'the id {name!r} is already used in line {self.ids[name]}')
+            self.ids.setdefault(name, line)
+        self.seen.add(tag)
+        self.drawing += tag in self.DRAWING
+        if self.drawing:
+            if tag in self.DRAWING:
+                self.open.append((tag, line))
+            return
+        if tag == 'html' and not given.get('lang'):
+            self.report('html needs a lang, such as lang="en"')
+        if tag == 'img' and 'alt' not in given:
+            self.report('img needs an alt text, or alt="" when it is decoration')
+        if tag == 'label' and given.get('for'):
+            self.labels.add(given['for'])
+        name = given.get('aria-label') or given.get('aria-labelledby') or given.get('title')
+        if tag in ('select', 'textarea') or tag == 'input' and (given.get('type') or 'text').lower() not in ('hidden', 'submit', 'reset', 'button', 'image'):
+            if not name and not any(outer == 'label' for outer, _ in self.open):
+                self.fields.append((line, tag, given.get('id')))
+        if tag == 'button':
+            self.named.append([line, bool(name)])
+        elif tag == 'img' and given.get('alt') or name:
+            self._name()
+        if tag not in self.EMPTY:
+            self.open.append((tag, line))
+
+    def handle_startendtag(self, tag, attributes):
+        drawing = self.drawing
+        self.handle_starttag(tag, attributes)
+        if tag in self.DRAWING:
+            self.open.pop()
+            self.drawing = drawing
+
+    def handle_endtag(self, tag):
+        if self.drawing and tag not in self.DRAWING:
+            return
+        self.drawing -= tag in self.DRAWING and self.drawing > 0
+        if tag == 'button' and self.named:
+            line, named = self.named.pop()
+            if not named:
+                self.report('button needs a text or an aria-label', line)
+        if tag not in (names := [name for name, _ in self.open]):
+            if tag not in ('p', 'br'):
+                self.report(f'</{tag}> closes nothing')
+            return
+        for name, line in self.open[len(names) - names[::-1].index(tag):]:
+            if name not in self.OPTIONAL:
+                self.report(f'<{name}> is not closed before </{tag}>', line)
+        del self.open[len(names) - 1 - names[::-1].index(tag):]
+
+    def handle_data(self, text):
+        if text.strip() and not (self.open and self.open[-1][0] in ('script', 'style')):
+            self._name()
+
+    def _name(self):
+        if self.named:
+            self.named[-1][1] = True
+
+    def finish(self):
+        self.close()
+        for name, line in self.open:
+            if name not in self.OPTIONAL:
+                self.report(f'<{name}> is never closed', line)
+        for line, tag, name in self.fields:
+            if name not in self.labels:
+                self.report(f'{tag} needs a label with for="{name or "ITS-ID"}", or an aria-label', line)
+        for needed in ('html', 'title'):
+            if needed not in self.seen:
+                self.report(f'there is no <{needed}>', 1)
+        return [f'line {line}: {text}' for line, text in sorted(set(self.problems))]
+
+
+def html(source, _):
+    page = Page()
+    page.feed(source)
+    return page.finish()
+
+
 def main(argv):
     kind, file, *modules = argv
     with open(file, encoding='utf-8') as stream:
         source = stream.read()
     try:
-        problems = {'python': python, 'sql': sql, 'wat': wat, 'qasm': qasm, 'qsharp': qsharp}[kind](source, modules)
+        problems = {'python': python, 'django': django, 'sql': sql, 'wat': wat, 'qasm': qasm, 'qsharp': qsharp, 'html': html}[kind](source, modules)
     except SyntaxError as error:
         problems = [f'line {error.lineno}: {error.msg}: {(error.text or "").strip()}']
     sys.stdout.reconfigure(encoding='utf-8')

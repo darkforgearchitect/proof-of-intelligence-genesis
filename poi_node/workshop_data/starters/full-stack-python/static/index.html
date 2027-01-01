@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task board</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Task board</h1>
+    <form id="add">
+      <label for="title">New task</label>
+      <input id="title" name="title" required maxlength="200" autocomplete="off">
+      <button>Add</button>
+    </form>
+  </header>
+  <p id="status" role="status">Loading…</p>
+  <main id="board" aria-busy="true">
+    <section aria-labelledby="h-todo"><h2 id="h-todo">To do <span></span></h2><ul data-state="todo"></ul></section>
+    <section aria-labelledby="h-doing"><h2 id="h-doing">Doing <span></span></h2><ul data-state="doing"></ul></section>
+    <section aria-labelledby="h-done"><h2 id="h-done">Done <span></span></h2><ul data-state="done"></ul></section>
+  </main>
+</body>
+</html>

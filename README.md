@@ -19,9 +19,11 @@ Build a portable intelligence-support layer that can **observe, remember, retrie
 | Memory search | Full-text ranking, plus optional search by meaning with a local Ollama model | Compares every memory in a namespace per search |
 | Observer | Lists contradictions, regressions, unanswered questions and pending proposals for a person | Fixed rules; does not judge truth |
 | Vision, speech and personas | Live camera, microphone, voice commands and conversation in a chosen role, using local Ollama models ([guide](VISION_AND_SPEECH.md)) | Models mishear and misread; results stay unverified |
-| Agent Lounge | Conversations between you, agents and swarms, and shared lessons ([guide](AGENT_LOUNGE.md)) | One local model speaks for all built-in agents, in turn |
-| Dynamic Developer | Writes, checks and repairs code in 17 languages, or any you add; one intent, many languages ([guide](AI_CODING.md)) | Passing checks do not prove that code is correct or safe |
-| Local computer | Measures and tunes local models, checks health, and does tasks and sign-up forms with your approval ([guide](LOCAL_COMPUTER.md)) | Approved commands run with your rights, not in a sandbox |
+| Agent Lounge | Conversations between you, agents and swarms, and shared lessons ([guide](AGENT_LOUNGE.md)) | Local models speak one at a time; their agreement proves nothing |
+| Dynamic Developer | Writes, checks and repairs code in 22 languages, or any you add; one intent, many languages ([guide](AI_CODING.md)) | Passing checks do not prove that code is correct or safe |
+| Workshop and projects | Hosts proven algorithms, tools, gates, agents, workflows and frameworks over MCP, and runs projects with a full agent stack and quality gates ([guide](WORKSHOP.md)) | Gates and tests are no proof of correct or safe software; you accept the results |
+| Virtual workstations | Agents choose a tech stack, tools, agents and plan, and get a working project folder; fills company, patent, contract and token documents ([guide](WORKSTATIONS.md)) | Not a sandbox; documents are drafts for a professional; no profit forecasts |
+| Local computer | Measures, compares and tunes local models, gives each agent its own, checks health, and does tasks and sign-up forms with your approval ([guide](LOCAL_COMPUTER.md)) | Approved commands run with your rights, not in a sandbox |
 | Sharing | Signed, encrypted notes and lessons sent directly between chosen computers ([guide](SHARING.md)) | Files carried by you; received notes stay unverified |
 | Knowledge library | Sourced entries by topic, each labelled demonstrated, simulated or proposed; includes quantum materials and networks, and security research ([guide](KNOWLEDGE_LIBRARY.md)) | Read from abstracts; unverified until signed |
 | Simulation | Quantum circuits, qudits, a molecule, the Hubbard model, driven spins and hybrid learning with Cirq, qsim, OpenFermion and TensorFlow, each checked independently ([guide](SIMULATION.md)) | Small systems on a classical computer; not device measurements |
@@ -122,15 +124,18 @@ Open `http://127.0.0.1:8772/telemetry` locally. The endpoint is read-only, local
 - `GOVERNED_PROMOTION.md`: signed memory promotion, correction, invalidation, recovery, audit and operator CLI.
 - `MEMORY_SERVICE.md`: MCP server, tools, search by meaning, agent messages and observer.
 - `AI_CODING.md`: languages, code checks, the Dynamic Developer and intent files.
+- `WORKSHOP.md`: what agents can reuse, projects, workspaces and the agent stack.
+- `WORKSTATIONS.md`: tech stacks, workstations, document packages and the crypto market.
 - `SIMULATION.md`: quantum and learning simulations and their checks.
 - `AGENT_LOUNGE.md`: group conversations, swarms and lessons.
-- `LOCAL_COMPUTER.md`: tuning, health, approved tasks and sign-up forms.
+- `LOCAL_COMPUTER.md`: tuning, several models, health, approved tasks and sign-up forms.
 - `SHARING.md`: notes and lessons between computers.
 - `BACKUP.md`: encrypted backup, verification and restore.
 - `RUNTIME_V2.md`: signed approval and evaluation contracts.
 - `ADAPTIVE_CYCLE.md`, `REGRESSION_RECOVERY.md`: learning and performance monitoring.
 - `DUAL_MEMORY.md`, `FORGED_MEMORY_LEDGER.md`: memory retention and correction policies.
 - `TRUST_AND_ARTIFACTS.md`: signing and private artifact storage.
+- `AGENTS.md`: rules for coding agents; `CLAUDE.md` points to it.
 - `CONTRIBUTING.md`, `SECURITY.md`: collaboration and responsible disclosure.
 
 ## Security and governance

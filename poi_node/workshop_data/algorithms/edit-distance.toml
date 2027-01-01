@@ -1,0 +1,18 @@
+name = "edit distance"
+goal = "Count the fewest single-character insertions, deletions and replacements that turn one text into another."
+output = "integer"
+[inputs]
+first = "text"
+second = "text"
+[[tests]]
+inputs = { first = "kitten", second = "sitting" }
+output = 3
+[[tests]]
+inputs = { first = "", second = "abc" }
+output = 3
+[[tests]]
+inputs = { first = "same", second = "same" }
+output = 0
+[[tests]]
+inputs = { first = "ab", second = "ba" }
+output = 2

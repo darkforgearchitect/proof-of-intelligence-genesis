@@ -50,8 +50,38 @@ RULES = {
              ('unencrypted address', 'low', r'''['"]http://(?!localhost|127\.0\.0\.1|10\.0\.2\.2)''', 'Use https.')],
 }
 RULES['flutter'] = RULES['dart']
-PYTHON = {'python', 'cirq', 'qiskit'}
-LINE_COMMENT = {'python': '#', 'cirq': '#', 'qiskit': '#', 'vyper': '#', 'asm': '#', 'nasm': ';', 'wasm': ';;', 'postgresql': '--'}
+RULES['ruby'] = [('eval of changing text', 'high', r'(?<![\w.])(?:eval|instance_eval|class_eval)[ (]+(?!["\'][^"\'#]*["\'])(?=\S)(?!do\b|\{)', 'Use a table of allowed methods, or JSON.parse for data.'),
+                 ('shell command', 'high', r'(?<![\w.])(?:system|exec|spawn|IO\.popen|Open3\.\w+)[ (]+"[^"\n]*#\{|`[^`\n]*#\{|%x[({\[][^)}\]\n]*#\{', 'Pass the program and each argument separately: system("git", "log", name).'),
+                 ('unsafe loading', 'high', r'\bMarshal\.(?:load|restore)\b|\bYAML\.unsafe_load', 'Loading can run code. Use JSON.parse or YAML.safe_load.'),
+                 ('certificate check off', 'high', r'\bVERIFY_NONE\b', 'Remove it, and trust the right certificate instead.'),
+                 ('SQL built from text', 'high', rf'"{SQL}[^"]*#\{{', 'Use bound parameters.'),
+                 ('weak hash', 'low', r'\bDigest::(?:MD5|SHA1)\b', 'Use Digest::SHA256, or has_secure_password for passwords.')]
+RULES['rails'] = [*RULES['ruby'],
+                  ('query built from text', 'high', r'\.(?:where|order|find_by_sql|joins|having|group|pluck|select|exists\?|delete_by|destroy_by)[ (]+"[^"\n]*#\{', 'Use where(name: name) or where("name = ?", name).'),
+                  ('unescaped HTML', 'high', r'\.html_safe\b|(?<![\w.])raw[ (]+(?=[\w@])', 'Remove it: Rails escapes text by itself. Use sanitize for HTML that users write.'),
+                  ('any parameter accepted', 'high', r'\.permit!', 'Name each allowed parameter with params.expect.'),
+                  ('class chosen by the user', 'high', r'params\b[^\n;]*\.(?:constantize|safe_constantize)\b|\b(?:public_)?send[ (]+params\b', 'Use a table of allowed classes or methods.'),
+                  ('forged request check off', 'medium', r'\bskip_forgery_protection\b|skip_before_action\s+:verify_authenticity_token|protect_from_forgery\s+with:\s*:null_session', 'Keep it on, unless the request carries its own signature or token.'),
+                  ('redirect chosen by the user', 'medium', r'\bredirect_to[ (]+params\b|allow_other_host:\s*true', 'Redirect only to addresses your app makes.')]
+RULES['django'] = [('unescaped HTML', 'high', r'\bmark_safe\s*\(\s*(?!["\'][^"\'{%]*["\']\s*\))', 'Use format_html, which escapes each value.'),
+                   ('query built from text', 'high', r'\.(?:raw|extra|RawSQL)\s*\([^)\n]*(?:\bf["\']|["\']\s*%\s|\.format\()|\bRawSQL\s*\(\s*f["\']', 'Use filter(), or pass values in params.'),
+                   ('forged request check off', 'medium', r'@csrf_exempt\b', 'Keep it on, unless the request carries its own signature or token.'),
+                   ('debug mode on', 'medium', r'\bDEBUG\s*=\s*True\b', 'Read it from the environment, and keep it off in production: error pages show settings.'),
+                   ('any host accepted', 'medium', r'\bALLOWED_HOSTS\s*=\s*\[\s*["\']\*["\']', 'Name your own hosts.'),
+                   ('secret in code', 'high', r'\bSECRET_KEY\s*=\s*["\'][^"\'\n]{8,}["\']', 'Read it from the environment, and replace it if it was ever shared.'),
+                   ('every field accepted', 'medium', r'\bfields\s*=\s*["\']__all__["\']', 'Name the fields: new ones would be editable without anyone noticing.')]
+RULES['javascript'] = [('text shown as HTML', 'high', r'''\.(?:inner|outer)HTML\s*\+?=(?!=)(?!\s*["'`][^"'`$]*["'`]\s*[;\n}])|\.insertAdjacentHTML\s*\(|\bdocument\.write(?:ln)?\s*\(''', 'Use textContent, or make elements with createElement.'),
+                       ('eval of changing text', 'high', r'''(?<![\w.$])(?:eval|Function)\s*\(|\bset(?:Timeout|Interval)\s*\(\s*["'`]''', 'Use JSON.parse for data, and pass functions to timers.'),
+                       ('shell command', 'high', r'''(?:\bchild_process\.|(?<![\w.)]))exec(?:Sync)?\s*\(\s*(?:`[^`]*\$\{|["'][^"'\n]*["']\s*\+)|\bshell:\s*true''', 'Use execFile and pass each argument separately.'),
+                       ('SQL built from text', 'high', rf'[`"\']{SQL}[^`;]*(?:\$\{{|["\']\s*\+)', 'Use bound parameters.'),
+                       ('certificate check off', 'high', r'\brejectUnauthorized:\s*false|NODE_TLS_REJECT_UNAUTHORIZED', 'Remove it, and trust the right certificate instead.'),
+                       ('message to any site', 'medium', r'''\.postMessage\s*\([^;]*,\s*["']\*["']''', 'Name the origin that may read it.')]
+RULES['html'] = [*RULES['javascript'],
+                 ('script from another server', 'medium', r'''<script\b(?![^>]*\bintegrity=)[^>]*\bsrc\s*=\s*["']?(?:https?:)?//''', 'Keep a copy with your page, or add integrity and crossorigin.')]
+PYTHON = {'python', 'cirq', 'qiskit', 'django'}
+# A US Social Security number. Numbers that were never given out, such as 000-00-0000, stay usable as examples.
+PERSONAL = re.compile(r'(?<![\w-])(?!000|666|9)\d{3}-(?!00)\d{2}-(?!0000)\d{4}(?![\w-])|\b(?:ssn|ss\s?#|social security)\D{0,20}(?!000|666|9)\d{3}[- ]?\d{2}[- ]?\d{4}(?!\d)', re.IGNORECASE)
+LINE_COMMENT = {'html': '<!--', 'ruby': '#', 'rails': '#', 'django': '#', 'python': '#', 'cirq': '#', 'qiskit': '#', 'vyper': '#', 'asm': '#', 'nasm': ';', 'wasm': ';;', 'postgresql': '--'}
 HAZARDS = {'eval': 'high', 'exec': 'high'}
 
 
@@ -62,9 +92,9 @@ def scan(language, code, scanners=True):
     bare, used = _without_comments(name, code), []
     if name in PYTHON:
         findings += _python(code)
+    if name in PYTHON or name in RULES:
         used.append('built-in rules')
     if name in RULES:
-        used.append('built-in rules')
         for rule, level, pattern, fix in RULES[name]:
             flags = re.DOTALL | (re.IGNORECASE if name == 'postgresql' else 0)
             findings += [_finding(rule, level, _line(bare, match.start() + len(match.group()) - len(match.group().lstrip())), fix, 'built-in') for match in re.finditer(pattern, bare, flags)]
@@ -82,6 +112,12 @@ def scan(language, code, scanners=True):
             seen.add((item['rule'], item['line']))
             unique.append(item)
     return {'findings': unique[:50], 'scanners': used or ['secrets only: there are no other rules for this language']}
+
+
+def refuse_personal(*texts):
+    """Memory, projects and files are read by many agents and models, and stay. An identity number has no place there."""
+    if any(PERSONAL.search(text) for text in texts if isinstance(text, str)):
+        raise ValueError('this holds what looks like a Social Security number, which PoI does not keep. Leave it out, and write it by hand on the official form that needs it. For an example use 000-00-0000')
 
 
 def _finding(rule, level, line, fix, source):

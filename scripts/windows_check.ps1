@@ -20,6 +20,7 @@ function Invoke-Module([int]$Expect, [string]$Module, [string[]]$Arguments) {
 }
 function Poi { Invoke-Module 0 'governance_cli' $args }
 function Memory { Invoke-Module 0 'memory_cli' $args }
+function Dev { Invoke-Module 0 'dev' $args }
 function Assert($Condition, [string]$Message) { if (-not $Condition) { throw $Message } }
 function Step([string]$Name, [scriptblock]$Body) {
     try { . $Body; Write-Host "PASS  $Name" -ForegroundColor Green }
@@ -94,6 +95,20 @@ try {
         $report = Invoke-Module 1 'dev' @('verify', "$dir/bad.py")
         Assert ($report.verdict -eq 'failed') 'the invented name was not found'
     }
+    $tools = & $Python -m poi_node.dev --state $state languages | Out-String | ConvertFrom-Json
+    foreach ($case in @(
+        @('ruby', 'rb', "require 'json'`nputs JSON.generate([1])", "require 'json'`nJSON.prase('1')"),
+        @('rails', 'rb', "class Post < ApplicationRecord`n  has_many :comments`nend", "class Post < ApplicationRecord`n  has_lots :comments`nend"),
+        @('django', 'py', "from django.db import models`nclass Post(models.Model):`n    title = models.CharField(max_length=9)", "from django.db import models`nclass Post(models.Model):`n    title = models.CharFeild(max_length=9)"))) {
+        $language, $extension, $right, $wrong = $case
+        if (-not $tools.$language.installed) { Write-Host "SKIP  Check $language code: $language is not installed"; continue }
+        Step "Check $language code against the installed version" {
+            Set-Content -Path "$dir/right.$extension" -Value $right
+            Set-Content -Path "$dir/wrong.$extension" -Value $wrong
+            $null = Invoke-Module 0 'dev' @('verify', "$dir/right.$extension", '--language', $language, '--no-scanners')
+            $null = Invoke-Module 1 'dev' @('verify', "$dir/wrong.$extension", '--language', $language, '--no-scanners')
+        }
+    }
     Step 'Share a lesson with another computer' {
         $null = Invoke-Module 0 'dev' @('lesson', 'close files', 'Use a with block.', '--language', 'python')
         $desk = Invoke-Module 0 'share' @('keygen', '--key', "$dir/desk.key")
@@ -115,8 +130,9 @@ try {
     }
     $ready = @((& $Python -m poi_node.simulate status | Out-String | ConvertFrom-Json).ready)
     if ($ready -contains 'qudit') {
-        Step "Simulate and check ($($ready -join ', '))" {
-            foreach ($experiment in $ready | Where-Object { $_ -ne 'circuit' }) {
+        $experiments = @($ready | Where-Object { $_ -ne 'circuit' })  # circuit needs a file
+        Step "Simulate and check ($($experiments -join ', '))" {
+            foreach ($experiment in $experiments) {
                 $report = & $Python -m poi_node.simulate --state $state run $experiment | Out-String | ConvertFrom-Json
                 Assert ($report.verdict -eq 'agrees') "$experiment did not agree with its checks"
             }
@@ -129,7 +145,29 @@ try {
     Step 'Serve memory to an AI tool over MCP' {
         $request = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}', '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
         $replies = @($request | & $Python -m poi_node.memory_cli --state $state serve | ForEach-Object { $_ | ConvertFrom-Json })
-        Assert ($replies.Count -eq 2 -and $replies[1].result.tools.Count -eq 10) 'the MCP server did not list its 10 tools'
+        Assert ($replies.Count -eq 2 -and $replies[1].result.tools.Count -eq 17) 'the MCP server did not list its 17 tools'
+    }
+    Step 'Use the workshop, a starter and a project' {
+        $ordered = Dev workshop run algorithm:task-order needs=test:build needs=build:plan
+        Assert (($ordered.output -join ' ') -eq 'plan build test') 'the hosted algorithm gave a wrong order'
+        $null = Dev workspace add site "$dir/site" --starter full-stack-python
+        Push-Location "$dir/site"
+        # unittest reports on the error stream, which stops Windows PowerShell 5.1 when it is redirected.
+        try { $null = & $Python -c "import sys, unittest; unittest.main(None, argv=['', 'discover', '-s', 'tests'], testRunner=unittest.TextTestRunner(sys.stdout))"; $passed = $LASTEXITCODE -eq 0 } finally { Pop-Location }
+        Assert $passed 'the tests of the starter failed'
+        $board = Dev project new Shop --goal 'Sell tea' --workflow full-stack-app --workspace site
+        Assert ($board.tasks.Count -eq 9 -and @($board.ready).Count -eq 1) 'the project did not start with its tasks'
+        Assert ((Dev stack --setup).made.Count -eq 8) 'the agent stack was not set up'
+    }
+    Step 'Make a workstation, run its tests and fill documents' {
+        $made = Dev station new tea "$dir/tea" --stack full-stack-python --goal 'Sell tea' --tools=+git
+        Assert ((Test-Path "$dir/tea/AGENTS.md") -and @($made.project.ready).Count -eq 1) 'the workstation was not made with its plan'
+        Assert ((Dev station run tea python-test).state -eq 'passed') 'the tests of the workstation failed'
+        $null = Dev package facts delaware-c-corporation --out "$dir/facts.json"
+        $filled = Dev package fill delaware-c-corporation "$dir/facts.json" --workspace tea --blanks --html
+        Assert ((Test-Path "$dir/tea/documents/3-bylaws.html") -and $filled.blank.Count -gt 20) 'the documents were not written'
+        $tax = Dev workshop run algorithm:delaware-franchise-tax authorized=10000000 par=0.0001 issued=8000000 assets=10000
+        Assert ([double]$tax.output[0] -eq 85165 -and [double]$tax.output[1] -eq 400) 'the franchise tax is wrong'
     }
     Step 'Back up, verify and restore' {
         $null = Poi backup-keygen --key "$dir/backup.key"

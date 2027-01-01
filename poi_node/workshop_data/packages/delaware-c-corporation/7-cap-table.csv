@@ -1,0 +1,3 @@
+Holder,Class,Shares,Price per share,Paid,Issued on,Vesting
+"{{founder_name}}",Common,"{{founder_shares}}","{{price_per_share}}","{{total_price}}","{{signing_date}}","{{vesting_months}} months, {{cliff_months}} months cliff"
+Authorized in all,Common,"{{authorized_shares}}",,,,

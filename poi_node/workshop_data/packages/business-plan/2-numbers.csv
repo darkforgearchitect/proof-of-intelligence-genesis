@@ -1,0 +1,8 @@
+Month,Units sold,Price per unit,Income,Variable cost,Fixed cost,Result of the month,Money left,Source of the assumption
+0,,,,,,,"{{cash}}",counted
+1,,,,,"{{costs}}",,,
+2,,,,,"{{costs}}",,,
+3,,,,,"{{costs}}",,,
+4,,,,,"{{costs}}",,,
+5,,,,,"{{costs}}",,,
+6,,,,,"{{costs}}",,,

@@ -1,0 +1,1 @@
+{"title": "Service starter in Node.js", "summary": "A working JSON service with a page, a file store that survives a crash, and tests, without npm packages", "start": "node server.js", "test": "node --test"}

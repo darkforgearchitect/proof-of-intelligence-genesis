@@ -19,7 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 BROKEN = {'rust': 'fn main() { let x: i32 = "a"; }', 'python': 'let x = 1', 'go': 'package main\nfunc main() { x := 1 }', 'postgresql': 'SELEC 1;', 'asm': ' retx\n', 'nasm': 'section .text\n retx\n',
           'wasm': '(module (func (result i32) nop))', 'yul': 'object "a" { code { ad(1, 2) } }', 'huff': '#define macro MAIN() = takes(0) returns(0) { nope jump }', 'cirq': 'import cirq\ncirq.Hadamard',
           'qiskit': 'from qiskit import execute', 'qsharp': 'operation M() : Unit { Hx(1); }', 'qasm': 'OPENQASM 3.0;\nqubit q; hx q;', 'solidity': 'contract A { uint x = "a"; }',
-          'vyper': '@external\ndef f():\n    x = 1', 'dart': 'void main() { int x = "a"; print(x); }', 'flutter': "import 'package:flutter/material.dart';\nvoid main() => runApp(Textt('a'));"}
+          'vyper': '@external\ndef f():\n    x = 1', 'dart': 'void main() { int x = "a"; print(x); }', 'flutter': "import 'package:flutter/material.dart';\nvoid main() => runApp(Textt('a'));",
+          'ruby': 'require "json"\nputs JSON.prase("1")', 'rails': 'class Post < ApplicationRecord\n  has_lots :comments\nend', 'django': 'from django.db import models\nclass A(models.Model):\n    b = models.ForeignKey("B")',
+          'javascript': 'const = 1;', 'html': '<html lang="en"><title>A</title><p><b>bold</p></html>'}
 COUNT = {
     'python': 'import sys\ntext, word = sys.argv[1:]\nprint(text.lower().split().count(word.lower()))\n',
     'go': 'package main\n\nimport (\n\t"fmt"\n\t"os"\n\t"strings"\n)\n\nfunc main() {\n\tn := 0\n\tfor _, w := range strings.Fields(os.Args[1]) {\n\t\tif strings.EqualFold(w, os.Args[2]) {\n\t\t\tn++\n\t\t}\n\t}\n\tfmt.Println(n)\n}\n',
@@ -54,6 +56,7 @@ class LanguageTests(Temporary):
                 self.assertEqual((good['state'], bad['state'], bool(bad['output'])), ('passed', 'failed', True), (good, bad))
                 self.assertNotIn(tempfile.gettempdir(), bad['output'])
         self.assertNotIn('python', missing)
+        self.assertFalse(set(os.environ.get('POI_EXPECT_LANGUAGES', '').split()) & set(missing), 'CI installs these, so they must be checked there')
         if missing and os.environ.get('CI'):
             print('not installed here:', ', '.join(missing), file=sys.stderr)
 
@@ -61,7 +64,8 @@ class LanguageTests(Temporary):
         store = self.languages()
         for words, name in (('Rust', 'rust'), ('.go', 'go'), ('postgres', 'postgresql'), ('Q#', 'qsharp'), ('sol', 'solidity'), ('qis kit', 'qiskit')):
             self.assertEqual(store.find(words)['name'], name)
-        for text, name in (('sort a list in go', 'go'), ('a Solidity vault', 'solidity'), ('a circuit in Q#', 'qsharp'), ('write it using qiskit please', 'qiskit'), ('port this to Rust', 'rust')):
+        for text, name in (('sort a list in go', 'go'), ('a Solidity vault', 'solidity'), ('a circuit in Q#', 'qsharp'), ('write it using qiskit please', 'qiskit'), ('port this to Rust', 'rust'),
+                           ('a Django blog in Python', 'django'), ('a shop in Ruby on Rails', 'rails'), ('a Flutter app in Dart', 'flutter'), ('a Bell pair in python using cirq', 'cirq'), ('a parser in Ruby', 'ruby')):
             self.assertEqual(store.mentioned(text)['name'], name)
         for text in ('let us go home', 'the rusty gate', 'who are you?'):
             self.assertIsNone(store.mentioned(text))
@@ -83,6 +87,12 @@ class LanguageTests(Temporary):
                 store.add(**bad)
         with self.assertRaises(ValueError):
             store.remove('go')
+
+    def test_a_library_that_does_not_start_is_not_the_fault_of_the_code(self):
+        store = self.languages()
+        with patch.object(language_module, 'run', lambda *_, **__: (language_module.UNABLE, 'Django does not start here')):
+            report = store.check('python', 'x = 1\n')
+        self.assertEqual((report['state'], 'does not start' in report['why']), ('not checked', True))
 
     def test_unchanged_code_is_not_compiled_again(self):
         store = self.languages()
@@ -120,6 +130,51 @@ class NameTests(unittest.TestCase):
             source_check.python('import idlelib.idle\nimport poi_node.dev\nfrom poi_node import dev\n', [])
 
 
+class FrameworkTests(Temporary):
+    """Ruby, Rails and Django are read and compared with the installed library, and never run."""
+
+    def check(self, name, code):
+        store = self.languages()
+        report = store.check(name, code)
+        if report['state'] == 'not checked':
+            self.skipTest(f'{name} is not installed')
+        return report['state'], report.get('output') or ''
+
+    def found(self, name, code, *texts):
+        state, output = self.check(name, code)
+        self.assertEqual(state, 'failed')
+        for text in texts:
+            self.assertIn(text, output)
+        self.assertEqual(len(output.splitlines()), len(texts), output)
+
+    def test_ruby(self):
+        self.found('ruby', 'require "json"\nrequire "fastjsonx"\n', "'fastjsonx'")
+        self.found('ruby', 'require "json"\nJSON.prase("1")\n"a".blank?\nFile.exist?("a", 1, 2)\n', "'prase'", "'blank?'", 'takes 1 positional argument, not 3')
+        for code in ('require "set"\nclass A\n  def method_missing(name, *) = name\nend\nA.new.anything\n', 'class String\n  def shout = upcase\nend\nputs "a".shout\n', 'puts File::RDWR, [1, 2].sum\n',
+                     'begin\n  require "fastjsonx"\nrescue LoadError\n  nil\nend\n'):
+            self.assertEqual(self.check('ruby', code), ('passed', ''), code)
+
+    def test_ruby_is_never_run(self):
+        marker = self.state/'ran'
+        self.assertEqual(self.check('ruby', f'File.write({json.dumps(str(marker))}, "x")\nBEGIN {{ File.write({json.dumps(str(marker))}, "x") }}\n')[0], 'passed')
+        self.assertFalse(marker.exists())
+
+    def test_rails(self):
+        self.found('rails', 'class AddX < ActiveRecord::Migration[8.0]\n  def change\n    create_table :posts do |t|\n      t.strng :title\n    end\n    add_colum :posts, :a, :string\n  end\nend\n', "'strng'", "'add_colum'")
+        self.found('rails', 'class Post < ApplicationRecord\n  has_lots :comments\n  validates :title, presence: true\nend\nclass PostsController < ApplicationController\n  before_filter :login\nend\n', "'has_lots'", "'before_filter'")
+        self.assertEqual(self.check('rails', 'class Post < ApplicationRecord\n  has_many :comments, dependent: :destroy\n  has_one_attached :cover\n  has_secure_password\n  scope :recent, -> { order(:id) }\nend\n'), ('passed', ''))
+
+    def test_rails_code_checked_as_ruby_says_so(self):
+        state, output = self.check('ruby', 'class Post < ApplicationRecord\n  has_many :comments\nend\n')
+        self.assertEqual(state, 'failed')
+        self.assertIn('--language rails', output)
+
+    def test_django(self):
+        self.found('django', 'from django.db import models\nfrom django.shortcuts import render_to_response\n\nclass Post(models.Model):\n    title = models.CharFeild(max_length=3)\n\ndef view(request):\n    return Post.objects.fliter(a=1)\n',
+                   "'render_to_response'", "'CharFeild'", "'fliter'")
+        self.assertEqual(self.check('django', 'from django.contrib.auth.models import User\nfrom django.db import models\n\nclass Post(models.Model):\n    owner = models.ForeignKey(User, on_delete=models.CASCADE)\n\ndef view(request):\n    return Post.objects.filter(owner=request.user).order_by("id")\n'), ('passed', ''))
+
+
 class SecurityTests(Temporary):
     def rules(self, name, code):
         return {(item['rule'], item['line']) for item in scan(self.languages().get(name), code, scanners=False)['findings']}
@@ -132,6 +187,10 @@ class SecurityTests(Temporary):
         self.assertEqual(self.rules('postgresql', 'DELETE FROM t;\nDELETE FROM t WHERE a = 1;\nUPDATE t SET a = 1;\nUPDATE t SET a = 1 WHERE b = 2;'), {('changes every row', 1), ('changes every row', 3)})
         self.assertEqual(self.rules('go', 'package main\nvar c = tls.Config{InsecureSkipVerify: true}'), {('certificate check off', 2)})
         self.assertEqual(self.rules('yul', '{ pop(call(gas(), 1, 2, 3, 4, 5, 6)) }'), {('unchecked call result', 1)})
+
+    def test_web_frameworks(self):
+        self.assertEqual({line for _, line in self.rules('rails', 'class A < ApplicationController\n  skip_forgery_protection\n  def b\n    # Post.where("a = #{params[:a]}")\n    Post.where("a = ?", params[:a])\n    Post.where("a = #{params[:a]}")\n    params.permit!\n  end\nend\n')}, {2, 6, 7})
+        self.assertEqual({line for _, line in self.rules('django', 'DEBUG = True\nA.objects.raw("SELECT * FROM a WHERE b=%s", [c])\nA.objects.raw("SELECT * FROM a WHERE b=%s" % c)\nALLOWED_HOSTS = ["example.com"]\n@csrf_exempt\ndef v(request):\n    return mark_safe(request.GET["a"])\n')}, {1, 3, 5, 7})
 
     def test_examples_and_comments_raise_nothing(self):
         for item in self.languages().all():
@@ -147,6 +206,12 @@ class IntentTests(Temporary):
                                   ('word = "text"', 'word = "string"', 'input word must be'), ('name = "word count"', 'name = ""', 'name must be'), ('output = "integer"', '', 'need an output type'), ('[inputs]', '[inputs', 'not valid TOML')):
             with self.assertRaisesRegex(intents.IntentError, message):
                 intents.parse(self.TEXT.replace(old, new, 1))
+
+    def test_models_are_told_exactly_how_a_program_is_called(self):
+        text = intents.describe(intents.parse('name = "add"\ngoal = "Add"\noutput = "list of integer"\n[inputs]\nnumbers = "list of integer"\nup = "boolean"\n[[tests]]\ninputs = { numbers = [1, 2], up = true }\noutput = [3]'), True)
+        for part in ('exactly 2 command-line arguments:\n1. numbers: the whole list in this one argument', r"the single argument '1\n2'", '2. up: true or false\nIt reads nothing else', 'one item per line.'):
+            self.assertIn(part, text)
+        self.assertIn('called with no arguments. It reads', intents.describe(intents.parse('name = "hi"\ngoal = "Say hi"\noutput = "text"\n[[tests]]\ninputs = {}\noutput = "hi"'), True))
 
     def test_values_are_compared_by_type(self):
         for printed, expected, same in (('3\n', 3, True), ('3.0', 3, True), ('4', 3, False), ('x', 3, False), ('0.30000000000000004', 0.3, True), ('True\n', True, True), ('1', True, False), ('a b\n', 'a b', True), (' a', 'a', False),
@@ -252,6 +317,13 @@ class DeveloperTests(Temporary):
     def test_the_best_version_is_kept_when_none_passes(self):
         done, _ = self.develop(Model(*[fenced('let x = 1')] * 3), attempts=3)
         self.assertEqual((done['tries'], done['report']['verdict'], done['code'].strip()), (3, 'failed', 'let x = 1'))
+
+    def test_an_intent_is_asked_for_again_when_the_answer_has_no_program(self):
+        model = Model('I would split the text and count.', fenced(COUNT['python']))
+        done, _ = self.develop(model, intent=intents.load(ROOT/'examples'/'word_count.intent.toml'))
+        self.assertEqual((done['report']['compile']['state'], done['tries']), ('passed', 2))
+        self.assertIn('holds no program', model.asked[1][-1]['content'])
+        self.assertIn('You have no tools', model.asked[0][0]['content'])  # else some write a call to a tool that does not exist
 
     def test_talk_without_code(self):
         done, _ = self.develop(Model('What should it do?'), wanted=None)

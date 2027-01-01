@@ -1,0 +1,1 @@
+{"title": "Service starter in Go", "summary": "A working JSON service with a page that builds to one program, with clean shutdown, limits and tests, using only the standard library", "start": "go run .", "test": "go test ./..."}

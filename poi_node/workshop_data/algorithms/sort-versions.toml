@@ -1,0 +1,15 @@
+name = "sort versions"
+goal = "Sort semantic versions from oldest to newest."
+rules = ["Numbers are compared as numbers, so 1.10.0 is newer than 1.9.0.", "A pre-release such as 1.0.0-rc.1 is older than 1.0.0.", "Parts of a pre-release that are numbers are compared as numbers and are older than words.", "Build information after a plus sign does not count."]
+output = "list of text"
+[inputs]
+versions = "list of text"
+[[tests]]
+inputs = { versions = ["1.10.0", "1.9.0", "1.9.0-rc.1"] }
+output = ["1.9.0-rc.1", "1.9.0", "1.10.0"]
+[[tests]]
+inputs = { versions = ["1.0.0-rc.10", "1.0.0-rc.2", "1.0.0-alpha", "1.0.0-1", "1.0.0-alpha.1"] }
+output = ["1.0.0-1", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-rc.2", "1.0.0-rc.10"]
+[[tests]]
+inputs = { versions = [] }
+output = []
