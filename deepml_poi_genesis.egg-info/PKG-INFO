@@ -1,0 +1,5 @@
+Metadata-Version: 2.4
+Name: deepml-poi-genesis
+Version: 0.4.0
+Summary: Framework-agnostic evidence and persistent learning integration SDK
+Requires-Python: >=3.11
