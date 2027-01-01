@@ -40,9 +40,15 @@ def converse(service, ollama, model, persona, history, text, spoken=False, brief
     used = []
     for turn in range(ROUNDS + 1):
         request = {'model': model, 'messages': messages, 'stream': False, 'think': False, 'options': {'num_predict': 200 if spoken else 1200, 'temperature': 0.3}}
-        if turn < ROUNDS:  # the last round must answer
+        if tools and turn < ROUNDS:  # the last round must answer
             request['tools'] = tools
-        reply = ollama.post('/api/chat', request)
+        try:
+            reply = ollama.post('/api/chat', request)
+        except OllamaError as error:
+            if not tools or 'does not support tools' not in str(error):
+                raise
+            tools = []  # it can still talk, with the memory given above
+            reply = ollama.post('/api/chat', {key: value for key, value in request.items() if key != 'tools'})
         message = reply.get('message')
         if not isinstance(message, dict):
             raise OllamaError(f'{model} returned no answer')

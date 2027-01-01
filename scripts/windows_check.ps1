@@ -94,6 +94,20 @@ try {
         $report = Invoke-Module 1 'dev' @('verify', "$dir/bad.py")
         Assert ($report.verdict -eq 'failed') 'the invented name was not found'
     }
+    $tools = & $Python -m poi_node.dev --state $state languages | Out-String | ConvertFrom-Json
+    foreach ($case in @(
+        @('ruby', 'rb', "require 'json'`nputs JSON.generate([1])", "require 'json'`nJSON.prase('1')"),
+        @('rails', 'rb', "class Post < ApplicationRecord`n  has_many :comments`nend", "class Post < ApplicationRecord`n  has_lots :comments`nend"),
+        @('django', 'py', "from django.db import models`nclass Post(models.Model):`n    title = models.CharField(max_length=9)", "from django.db import models`nclass Post(models.Model):`n    title = models.CharFeild(max_length=9)"))) {
+        $name, $extension, $right, $wrong = $case
+        if (-not $tools.$name.installed) { Write-Host "SKIP  Check $name code: $name is not installed"; continue }
+        Step "Check $name code against the installed version" {
+            Set-Content -Path "$dir/right.$extension" -Value $right
+            Set-Content -Path "$dir/wrong.$extension" -Value $wrong
+            $null = Invoke-Module 0 'dev' @('verify', "$dir/right.$extension", '--language', $name, '--no-scanners')
+            $null = Invoke-Module 1 'dev' @('verify', "$dir/wrong.$extension", '--language', $name, '--no-scanners')
+        }
+    }
     Step 'Share a lesson with another computer' {
         $null = Invoke-Module 0 'dev' @('lesson', 'close files', 'Use a with block.', '--language', 'python')
         $desk = Invoke-Module 0 'share' @('keygen', '--key', "$dir/desk.key")
@@ -115,8 +129,9 @@ try {
     }
     $ready = @((& $Python -m poi_node.simulate status | Out-String | ConvertFrom-Json).ready)
     if ($ready -contains 'qudit') {
-        Step "Simulate and check ($($ready -join ', '))" {
-            foreach ($experiment in $ready | Where-Object { $_ -ne 'circuit' }) {
+        $experiments = @($ready | Where-Object { $_ -ne 'circuit' })  # circuit needs a file
+        Step "Simulate and check ($($experiments -join ', '))" {
+            foreach ($experiment in $experiments) {
                 $report = & $Python -m poi_node.simulate --state $state run $experiment | Out-String | ConvertFrom-Json
                 Assert ($report.verdict -eq 'agrees') "$experiment did not agree with its checks"
             }

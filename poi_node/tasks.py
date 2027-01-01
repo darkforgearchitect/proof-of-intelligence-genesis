@@ -95,7 +95,7 @@ def shorten(messages, limit):
     return head + rest
 
 
-def perform(service, ollama, model, task, folder, approve, say, steps=STEPS, seconds=SECONDS):
+def perform(service, ollama, model, task, folder, approve, say, steps=STEPS, seconds=SECONDS, rules=''):
     """Return {'state','result','ran','refused'}. `approve(command, reasons, risks)` returns 'yes', 'stop', or why not."""
     folder = Path(folder).resolve()
     if not folder.is_dir():
@@ -103,7 +103,7 @@ def perform(service, ollama, model, task, folder, approve, say, steps=STEPS, sec
     if not task.strip() or len(task) > 4000:
         raise ValueError('the task must be 1 to 4000 characters')
     number, ran, refused, failed = uuid.uuid4().hex, [], 0, set()
-    messages = [{'role': 'system', 'content': _system(folder)}, {'role': 'user', 'content': 'Task: ' + task}]
+    messages = [{'role': 'system', 'content': _system(folder) + (f'\n\n{rules}' if rules else '')}, {'role': 'user', 'content': 'Task: ' + task}]
 
     def log(**entry):  # the journal cannot be changed afterwards
         service.journal.publish(f'task-{uuid.uuid4()}', service.namespace, service.agent, 'task', {'task_id': number, 'task': task, **entry})

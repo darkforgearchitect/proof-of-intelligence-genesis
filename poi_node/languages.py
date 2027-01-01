@@ -22,19 +22,21 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parent/'language_data'
 CHECKER = Path(__file__).resolve().parent/'source_check.py'
+RUBY_CHECKER = CHECKER.with_suffix('.rb')
+UNABLE = 75  # exit code of PoI's own checkers when a library they need does not start
 NAME = re.compile(r'[a-z0-9][a-z0-9+#._-]{0,39}')
 CODE_LIMIT = 100_000  # characters
 OUTPUT_LIMIT = 4000  # characters of compiler output kept
 SECONDS = 90
 OBJECT_FORMAT = {'win32': 'win64', 'darwin': 'macho64'}.get(sys.platform, 'elf64')
 REMEMBERED = 3600  # seconds a result is reused for unchanged code; short, because a tool can be updated behind its launcher
-PLACES = {'{out}': 'poi-output', '{python}': sys.executable, '{checker}': str(CHECKER), '{object_format}': OBJECT_FORMAT}
+PLACES = {'{out}': 'poi-output', '{python}': sys.executable, '{checker}': str(CHECKER), '{ruby_checker}': str(RUBY_CHECKER), '{object_format}': OBJECT_FORMAT}
 ANSI = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]')
 # A compiler can copy an environment variable into its messages, so it gets none that could hold a secret.
 KEPT = {'PATH', 'PATHEXT', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'TMPDIR',
         'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMW6432', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'OS',
         'LANG', 'LC_ALL', 'LC_CTYPE', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'PYTHONPATH', 'VIRTUAL_ENV', 'RUSTUP_HOME', 'RUSTUP_TOOLCHAIN', 'CARGO_HOME', 'GOROOT', 'GOPATH',
-        'GOCACHE', 'GOMODCACHE', 'PUB_CACHE', 'FLUTTER_ROOT', 'INCLUDE', 'LIB', 'LIBPATH', 'SOLC_VERSION', 'NVM_DIR', 'NVM_HOME', 'NVM_SYMLINK'}
+        'GOCACHE', 'GOMODCACHE', 'PUB_CACHE', 'FLUTTER_ROOT', 'INCLUDE', 'LIB', 'LIBPATH', 'GEM_HOME', 'GEM_PATH', 'SOLC_VERSION', 'NVM_DIR', 'NVM_HOME', 'NVM_SYMLINK'}
 FIXED = {'NO_COLOR': '1', 'PYTHONIOENCODING': 'utf-8', 'PYTHONDONTWRITEBYTECODE': '1', 'CGO_ENABLED': '0', 'GOFLAGS': '-mod=mod', 'GOPROXY': 'off', 'GOTOOLCHAIN': 'local',
          'QDK_PYTHON_TELEMETRY': 'none', 'GOTELEMETRY': 'off', 'CI': 'true'}
 
@@ -77,13 +79,12 @@ class Languages:
 
     def mentioned(self, text):
         """The language a request names, such as "write it in Rust", or None."""
-        everything = self.all()
+        everything, found = self.all(), []
         for pattern, names, flags in ((r'\b(?:in|using|with|to)\s+{}(?![\w+#-])', lambda item: (item['title'], item['name'], *item['aliases']), re.IGNORECASE),
                                       (r'(?<![\w-]){}(?![\w+#-])', lambda item: (item['title'],) if len(item['title']) > 4 or '#' in item['title'] else (), 0)):
-            for item in everything:
-                if any(re.search(pattern.format(re.escape(name)), text, flags) for name in names(item)):
-                    return item
-        return None
+            found += [item for item in everything if any(re.search(pattern.format(re.escape(name)), text, flags) for name in names(item))]
+        # "A Django page in Python" means Django.
+        return next((item for item in found if item.get('part_of') == found[0]['name']), found[0]) if found else None
 
     def get(self, wanted):
         found = self.find(wanted)
@@ -160,6 +161,8 @@ class Languages:
                     break
         if code_ is None:
             return {**result, 'state': 'not checked', 'why': f'{check["tool"]} did not finish within {seconds} s'}
+        if code_ == UNABLE and {'{checker}', '{ruby_checker}'} & set(command):
+            return {**result, 'state': 'not checked', 'why': output}
         return {**result, 'state': 'passed' if code_ == 0 else 'failed', 'seconds': round(time.monotonic() - started, 1), **({'output': output} if code_ != 0 else {})}
 
 
@@ -170,7 +173,8 @@ def _tool_identity(check):
     if check['steps'][0][0] == '{python}':
         return [sys.version, CHECKER.stat().st_mtime_ns]
     path = Path(shutil.which(check['tool'])).resolve()
-    return [str(path), path.stat().st_mtime_ns, path.stat().st_size]
+    own = [RUBY_CHECKER.stat().st_mtime_ns] if '{ruby_checker}' in check['steps'][0] else []
+    return [str(path), path.stat().st_mtime_ns, path.stat().st_size, *own]
 
 
 def _versions(modules):

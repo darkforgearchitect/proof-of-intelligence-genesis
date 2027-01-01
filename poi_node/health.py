@@ -82,7 +82,7 @@ def _ollama(ollama, model):
         began = time.monotonic()
         # Loading a model can take a minute from a slow disk; longer means it hangs.
         client = type(ollama)(ollama.url, 180, ollama.context, ollama.options)
-        client.post('/api/chat', {'model': model, 'messages': [{'role': 'user', 'content': 'Say OK.'}], 'stream': False, 'think': False, 'options': {'num_predict': 4}})
+        client.post('/api/chat', {'model': model, 'messages': [{'role': 'user', 'content': 'Say OK.'}], 'stream': False, 'think': False, 'options': {'num_predict': 4}}, patient=False)
         return _check('ollama', 'ok', f'version {version}; {model} answered in {time.monotonic() - began:.1f} s')
     except OllamaError as error:
         return _check('ollama', 'problem', str(error), 'Quit Ollama from its icon near the clock and start it again. PoI never restarts it by itself.')

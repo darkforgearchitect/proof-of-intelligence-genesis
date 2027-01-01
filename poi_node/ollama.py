@@ -11,10 +11,19 @@ DEFAULT_URL = 'http://127.0.0.1:11434'
 # One size for every request: Ollama loads the whole model again when this changes. It is also Ollama's own default,
 # which speech uses because that request cannot name a size.
 CONTEXT = 4096  # tokens
+THINKING = 1500  # tokens more for a model that thinks before it answers, also when asked not to
 
 
 class OllamaError(RuntimeError):
     """Ollama is not running, or it refused the request."""
+
+
+def without_thinking(text):
+    """The answer alone. Some models write their thinking into it even when asked not to think."""
+    start = text.lstrip().startswith('<think>')
+    if '</think>' in text and (start or '<think>' not in text):
+        return text.partition('</think>')[2].lstrip()
+    return '' if start else text
 
 
 class Ollama:
@@ -26,16 +35,36 @@ class Ollama:
         if not 1024 <= context <= 262144:
             raise ValueError('the context must be 1024 to 262144 tokens')
         self.url, self.timeout, self.context, self.options = url.rstrip('/'), timeout, context, options or {}
+        self.thinkers = set()  # models seen to need that
         self.speeds = deque(maxlen=10)  # tokens written per second in recent answers
         self._open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open  # ignore proxy settings
 
-    def post(self, path, document):
-        if path == '/api/chat':
-            document = {**document, 'options': {**self.options, **document.get('options', {}), 'num_ctx': self.context}}
-        reply = self._send(path, json.dumps(document).encode('utf-8'), 'application/json')
-        if path == '/api/chat' and reply.get('eval_count', 0) >= 20 and reply.get('eval_duration'):
-            self.speeds.append(reply['eval_count'] / reply['eval_duration'] * 1e9)
+    def post(self, path, document, patient=True):
+        """Send a request. In a chat, a model that cannot answer without thinking first gets room for it, unless not `patient`."""
+        if path != '/api/chat':
+            return self._send(path, json.dumps(document).encode('utf-8'))
+        model = document['model']
+        reply, thought_only = self._chat(document, model in self.thinkers)
+        if patient and thought_only and model not in self.thinkers:
+            self.thinkers.add(model)
+            reply, thought_only = self._chat(document, True)
+        if patient and thought_only:
+            raise OllamaError(f'{model} used its whole answer for thinking. Ask something smaller, or use a model that can answer directly')
         return reply
+
+    def _chat(self, document, thinks):
+        """Return (reply, whether it holds thinking and no answer)."""
+        options = {**self.options, **document.get('options', {}), 'num_ctx': self.context}
+        if thinks and 'num_predict' in options:
+            options['num_predict'] = max(options['num_predict'], min(options['num_predict'] + THINKING, self.context * 3 // 4))
+        reply = self._send('/api/chat', json.dumps({**document, 'options': options}).encode('utf-8'))
+        if reply.get('eval_count', 0) >= 20 and reply.get('eval_duration'):
+            self.speeds.append(reply['eval_count'] / reply['eval_duration'] * 1e9)
+        message = reply.get('message')
+        if not isinstance(message, dict) or not isinstance(message.get('content'), str):
+            return reply, False
+        written, message['content'] = message['content'], without_thinking(message['content'])
+        return reply, not message['content'].strip() and not message.get('tool_calls') and bool(message.get('thinking') or written.strip())
 
     def get(self, path, timeout=5):
         return self._send(path, timeout=timeout)

@@ -1,6 +1,6 @@
 """Check one source file without running it. Started as a separate process, because it imports libraries.
 
-Usage: source_check.py KIND FILE [MODULE ...], where KIND is python, sql, wat, qasm or qsharp.
+Usage: source_check.py KIND FILE [MODULE ...], where KIND is python, django, sql, wat, qasm or qsharp.
 Prints what is wrong and exits with 1, or prints nothing and exits with 0.
 """
 import ast
@@ -50,6 +50,8 @@ def python(source, modules):
                     except ImportError as error:
                         if item.name.partition('.')[0] not in sys.stdlib_module_names:  # some exist on one system only
                             report(node, error)
+                    except Exception:  # it needs something this computer lacks, so nothing is known about it
+                        continue
                     else:
                         root = item.name.partition('.')[0]
                         known[item.asname or root] = module if item.asname else sys.modules[root]
@@ -65,6 +67,8 @@ def python(source, modules):
                 except ImportError:
                     if node.module in sys.modules and id(node) not in guarded:
                         report(node, f'{node.module} has no {item.name!r}{_instead(sys.modules[node.module], item.name)}')
+                except Exception:
+                    continue
     # A name bound more than once could be anything, so nothing is said about it.
     bound = [node.id for node in nodes if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load)]
     bound += [node.arg for node in nodes if isinstance(node, ast.arg)]
@@ -132,6 +136,23 @@ def _lacks(kind, name):
     return True
 
 
+def django(source, modules):
+    """Names and arguments as for Python, with Django started, plus queries on models that this file defines."""
+    from django.conf import settings
+    settings.configure(INSTALLED_APPS=[f'django.contrib.{name}' for name in ('admin', 'auth', 'contenttypes', 'sessions', 'messages', 'staticfiles', 'sites', 'flatpages', 'redirects', 'sitemaps', 'humanize')])
+    import django
+    django.setup()
+    from django.db.models import Manager
+    problems, tree = python(source, modules), ast.parse(source)
+    if re.search(r'\bobjects\s*[:=]|\bManager\b|as_manager|from_queryset', source):
+        return problems  # a manager of its own may have any method
+    own = {node.name for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute) and node.value.attr == 'objects' and isinstance(node.value.value, ast.Name) and node.value.value.id in own and not hasattr(Manager, node.attr):
+            problems.append(f'line {node.lineno}: {node.value.value.id}.objects has no {node.attr!r}{_instead(Manager, node.attr)}')
+    return problems
+
+
 def sql(source, _):
     import pglast
     try:
@@ -173,7 +194,7 @@ def main(argv):
     with open(file, encoding='utf-8') as stream:
         source = stream.read()
     try:
-        problems = {'python': python, 'sql': sql, 'wat': wat, 'qasm': qasm, 'qsharp': qsharp}[kind](source, modules)
+        problems = {'python': python, 'django': django, 'sql': sql, 'wat': wat, 'qasm': qasm, 'qsharp': qsharp}[kind](source, modules)
     except SyntaxError as error:
         problems = [f'line {error.lineno}: {error.msg}: {(error.text or "").strip()}']
     sys.stdout.reconfigure(encoding='utf-8')

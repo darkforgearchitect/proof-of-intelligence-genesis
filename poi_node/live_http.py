@@ -22,6 +22,7 @@ from .ollama import CONTEXT, DEFAULT_URL, OllamaError
 from .perception import Perception
 from .personas import Personas
 from .semantic_index import OllamaEmbedder
+from .team import DEFAULT, Team
 from .tuner import Steward, tuned
 
 WEB = Path(__file__).resolve().parent/'live'
@@ -33,13 +34,19 @@ LIMITS = {'/api/v1/image': 5 * 1024 * 1024, '/api/v1/audio': 12 * 1024 * 1024, '
 class LiveServer(LocalServer):
     def __init__(self, open_service, open_personas, perception, chat, info, port=8774, token=None):
         self.open_service, self.open_personas, self.perception, self.chat, self.info = open_service, open_personas, perception, chat, info
-        self.steward = None
+        self.steward = self.team = None
         super().__init__(Handler, load_assets(WEB), port, token)
+
+    def voice(self, agent):
+        """The client and model that speak for an agent."""
+        return self.team.of(agent) if self.team else (self.chat, self.info['chat'])
 
     def look_after(self):
         """Fit the model's settings to the memory that is free now. Return a warning for the page, or ''."""
         if self.steward is None:
             return ''
+        if self.team:
+            return self.team.look()
         warning = self.steward.look() or ('Answers are much slower than when this model was tuned. Close heavy programs, or run "tune" again.' if self.steward.slow() else '')
         self.perception.ollama.context = self.chat.context
         return warning
@@ -111,21 +118,21 @@ class Handler(LocalHandler):
             command = voice_commands.run(service, request['text'], personas)
             if command['action'] != 'chat':
                 return command
-            model = self.server.info['chat']
-            if model is None:
-                return {**command, 'say': 'That is not a command. To have a conversation, start PoI Live with --chat-model.'}
+            if self.server.info['chat'] is None:
+                return {**command, 'say': 'That is not a command. To have a conversation, start PoI Live with --chat-model or --team.'}
             persona = personas.get(request.get('persona', 'assistant'))
+            chat, model = self.server.voice(persona['name'])
             if persona['name'] == 'developer':
                 language = service.languages.mentioned(request['text'])
-                done = develop(service, service.languages, self.server.chat, model, request['text'], language and language['name'], transcript=trim(request.get('history', []), self.server.chat.context // 2), instructions=persona['instructions'])
+                done = develop(service, service.languages, chat, model, request['text'], language and language['name'], transcript=trim(request.get('history', []), chat.context // 2), instructions=persona['instructions'])
                 return {**command, 'say': done['reply'], 'persona': persona['title'], 'used': [], 'memory': done['used'], **({'checked': summary(done['report'])} if done['report'] else {})}
-            answer = converse(service, self.server.chat, model, persona, request.get('history', []), request['text'], request.get('spoken') is True)
+            answer = converse(service, chat, model, persona, request.get('history', []), request['text'], request.get('spoken') is True)
             return {**command, 'say': answer['reply'], 'persona': persona['title'], 'used': answer['used'], 'memory': answer['memory']}
 
     def _lounge(self, service):
         if self.server.info['chat'] is None:
-            raise ValueError('to talk with agents, start PoI Live with --chat-model')
-        return Lounge(service, self.server.chat, self.server.info['chat'])
+            raise ValueError('to talk with agents, start PoI Live with --chat-model or --team')
+        return Lounge(service, self.server.chat, self.server.info['chat'], self.server.team)
 
     def on_ask(self, body):
         """Post a message to agents and swarms. The page then asks each speaker in turn, so answers appear one by one."""
@@ -178,6 +185,7 @@ def main(argv=None):
     parser.add_argument('--namespace', default='default')
     parser.add_argument('--agent', default='live', help='name recorded on notes and messages')
     parser.add_argument('--chat-model', help='Ollama model that talks with you, e.g. gemma4:e2b')
+    parser.add_argument('--team', action='store_true', help='let each agent talk with the model it was given (see: poi_node.dev team)')
     parser.add_argument('--vision-model', help='Ollama model for the camera, e.g. gemma4:e2b')
     parser.add_argument('--speech-model', help='Ollama model for the microphone, e.g. gemma4:e2b')
     parser.add_argument('--embed-model', help='Ollama model for search by meaning')
@@ -188,7 +196,13 @@ def main(argv=None):
     parser.add_argument('--open', action='store_true', help='open the page in your browser')
     args = parser.parse_args(argv)
     try:
-        chat, _ = tuned(args.state, args.chat_model, args.context, args.ollama_url, speech=bool(args.speech_model))
+        if args.team and args.chat_model:
+            raise ValueError('use --team or --chat-model, not both')
+        team = Team(args.state, args.ollama_url, args.context, speech=bool(args.speech_model), say=lambda text: print(text, flush=True)) if args.team else None
+        chat_model = team.model_of(DEFAULT) if team else args.chat_model
+        if team and not chat_model:
+            raise ValueError('give the agents a model first: python -m poi_node.dev team default --model NAME')
+        chat, _ = tuned(args.state, chat_model, args.context, args.ollama_url, speech=bool(args.speech_model))
         perception = Perception(args.vision_model, args.speech_model, args.ollama_url, context=chat.context)
         perception.ollama.options = chat.options
         embedder = OllamaEmbedder(args.embed_model, args.ollama_url) if args.embed_model else None
@@ -199,11 +213,12 @@ def main(argv=None):
             return Personas(args.state)
         for opened in (open_service(), open_personas()):  # report a bad name or folder now
             opened.close()
-        info = {'chat': args.chat_model, 'vision': args.vision_model, 'speech': args.speech_model, 'namespace': args.namespace, 'agent': args.agent,
+        info = {'chat': chat_model, 'vision': args.vision_model, 'speech': args.speech_model, 'namespace': args.namespace, 'agent': args.agent,
                 'read_only': args.read_only, 'wake_word': voice_commands.WAKE, 'help': voice_commands.HELP}
         server = LiveServer(open_service, open_personas, perception, chat, info, args.port)
-        if args.chat_model:
-            server.steward = Steward(args.state, chat, args.chat_model, fixed=bool(args.context or args.speech_model), say=lambda text: print(text, flush=True))
+        server.team = team
+        if chat_model:
+            server.steward = Steward(args.state, chat, chat_model, fixed=bool(args.context or args.speech_model), say=lambda text: print(text, flush=True))
     except (OSError, OverflowError, ValueError, sqlite3.Error) as error:
         print(f'Cannot start: {error}', file=sys.stderr)
         return 1

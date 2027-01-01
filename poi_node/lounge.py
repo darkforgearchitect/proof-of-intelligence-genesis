@@ -1,6 +1,6 @@
 """Agent Lounge: group conversations between the user, personas, the Dynamic Developer and outside agents.
 
-Personas are answered here by one local model, one at a time. Outside agents (tools connected over MCP)
+Personas are answered here by local models, one at a time. Outside agents (tools connected over MCP)
 read the same messages in their inbox and answer when they next look. Everything said is kept in the journal.
 """
 from __future__ import annotations
@@ -18,9 +18,14 @@ DAY = 86400
 
 
 class Lounge:
-    def __init__(self, service, ollama, model):
-        self.service, self.ollama, self.model = service, ollama, model
+    def __init__(self, service, ollama, model, team=None):
+        """`team` gives each persona a model of its own; without it `model` speaks for all."""
+        self.service, self.ollama, self.model, self.team = service, ollama, model, team
         self.titles = {persona['name']: persona['title'] for persona in service.personas.all()}
+
+    def order(self, speakers):
+        """Who speaks when. Personas with the same model follow each other, because changing models is slow."""
+        return self.team.order(speakers) if self.team else speakers
 
     def participants(self, to):
         """Split recipients into (personas that answer here, outside agents). Swarms are replaced by their members."""
@@ -49,7 +54,7 @@ class Lounge:
             raise ValueError(f'no conversation {thread}')
         # 'live' tells a running host that whoever asked is also collecting the answers.
         message = self.service.journal.publish(f'message-{uuid.uuid4()}', self.service.namespace, USER, 'message', {'to': to, 'text': text, 'reply_to': None, 'live': True, **({'thread': thread} if thread else {})})
-        return {'message_id': message, 'speakers': speakers, 'outside': outside}
+        return {'message_id': message, 'speakers': self.order(speakers), 'outside': outside}
 
     def answer(self, message_id, speaker, turn=1):
         """Let one persona answer a message, seeing everything said before it. Asking twice gives the same answer."""
@@ -64,14 +69,15 @@ class Lounge:
         persona, voice = self.service.personas.get(speaker), self.service.speaking_as(speaker)
         thread = message.get('thread') or message['id']
         said = journal.by_topic(namespace, ['message'], limit=40, thread=thread)
-        briefing = self._briefing(message, speaker, to, said)
+        ollama, model = self.team.of(speaker) if self.team else (self.ollama, self.model)
+        briefing = self._briefing(message, speaker, to, said, ollama.context)
         if speaker == 'developer':
-            result = develop(voice, voice.languages, self.ollama, self.model, message['text'], (voice.languages.mentioned(message['text']) or {}).get('name'), instructions=f'{persona["instructions"]}\n\n{briefing}')
+            result = develop(voice, voice.languages, ollama, model, message['text'], (voice.languages.mentioned(message['text']) or {}).get('name'), instructions=f'{persona["instructions"]}\n\n{briefing}')
             text, details = result['reply'], {'checked': summary(result['report'])} if result['report'] else {}
         else:
-            result = converse(voice, self.ollama, self.model, persona, [], message['text'], briefing=briefing, aside=self._aside(speaker, [item for item in said if item.get('reply_to') == message['id'] and item['source'] != speaker]))
+            result = converse(voice, ollama, model, persona, [], message['text'], briefing=briefing, aside=self._aside(speaker, [item for item in said if item.get('reply_to') == message['id'] and item['source'] != speaker]))
             text, details = result['reply'], {'used': [call['tool'] for call in result['used']]}
-        payload = {'to': [name for name in dict.fromkeys([message['source'], *to]) if name != speaker], 'text': text[:ANSWER_LIMIT], 'reply_to': message['id'], 'thread': thread, 'persona': True, **details}
+        payload = {'to': [name for name in dict.fromkeys([message['source'], *to]) if name != speaker], 'text': text[:ANSWER_LIMIT], 'reply_to': message['id'], 'thread': thread, 'persona': True, 'model': model, **details}
         try:
             event_id = journal.publish(key, namespace, speaker, 'message', payload)
         except ValueError:  # another window answered first
@@ -85,12 +91,12 @@ class Lounge:
         said = '\n'.join(f'- {item["source"]}: {item["text"][:300]}' for item in answers[-6:])
         return (f'(Already said:\n{said}\nDo not say any of that again. As {self.titles[speaker]}, give one different point from your own field: a risk, a next step, an alternative, or a mistake in what was said.)')
 
-    def _briefing(self, message, speaker, to, thread):
+    def _briefing(self, message, speaker, to, thread, context):
         earlier = [f'{item["source"]}: {item["text"][:1200]}' for item in thread if item['id'] != message['id']]
         kept, size = [], 0
         for line in reversed(earlier):
             size += len(line)
-            if size > self.ollama.context * 3 // 4:
+            if size > context * 3 // 4:
                 break
             kept.append(line)
         others = [name for name in sum(self.participants(to), []) if name != speaker]
@@ -100,7 +106,7 @@ class Lounge:
 
     @staticmethod
     def _shown(event):
-        return {'message_id': event['id'], 'from': event['source'], 'to': event['to'], 'text': event['text'], **{key: event[key] for key in ('checked', 'used') if event.get(key)}}
+        return {'message_id': event['id'], 'from': event['source'], 'to': event['to'], 'text': event['text'], **{key: event[key] for key in ('checked', 'used', 'model') if event.get(key)}}
 
     def host(self, seconds=3, rounds=None, say=print, before=lambda: None):
         """Answer messages that outside agents send to personas or swarms, until stopped."""
@@ -109,7 +115,7 @@ class Lounge:
             rounds = None if rounds is None else rounds - 1
             before()
             for event in journal.by_topic(namespace, ['message'], journal.position(consumer, namespace), newest=False):
-                for speaker in self._due(event):
+                for speaker in self.order(self._due(event)):
                     try:
                         answer = self.answer(event['id'], speaker)
                     except OllamaError as error:

@@ -15,6 +15,7 @@ from .verifier import problems, verify
 
 ATTEMPTS = 4
 FENCE = re.compile(r'^[ \t]*```([^\n`]*)\n(.*?)(?:^[ \t]*```[ \t]*$|\Z)', re.MULTILINE | re.DOTALL)
+ROLE = 'You are a senior developer who writes correct, complete, secure code.'
 WRITE = 'When code is asked for, give the whole program in one fenced block marked with its language, then at most three sentences. Real tools will check it.'
 LESSON = 'Lesson, {}: {}'
 
@@ -35,12 +36,12 @@ def lessons_about(service, title, question, limit=2):
     return [item for item in found if item['subject'].startswith(LESSON.format(title, ''))][:limit]
 
 
-def develop(service, languages, ollama, model, task, wanted=None, intent=None, transcript=(), instructions='', run_tests=False, attempts=ATTEMPTS, scanners=True):
+def develop(service, languages, ollama, model, task, wanted=None, intent=None, transcript=(), instructions='', run_tests=False, attempts=ATTEMPTS, scanners=True, rules=''):
     """Return {'reply','language','code','report','attempts','lessons'}. `language` is None when no code was written."""
     if not task.strip() or len(task) > 8000:
         raise ValueError('the task must be 1 to 8000 characters')
     language = languages.get(wanted) if wanted else None
-    system = [instructions or 'You are a senior developer who writes correct, complete, secure code.', WRITE, RULES]
+    system = [instructions or ROLE, *([rules] if rules else []), WRITE, RULES]
     if language:
         tool = version(language)
         system.append(f'Write {language["title"]}.' + (f' It will be checked with {tool}.' if tool else ''))

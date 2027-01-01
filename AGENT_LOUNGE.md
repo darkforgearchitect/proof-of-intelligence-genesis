@@ -18,7 +18,7 @@ python -m poi_node.dev lounge
 | An outside agent with an agent or a swarm | Its MCP tool `message_send`, answered while `host` runs |
 | By voice | "Genesis, ask my engineer to explain the bug" or "ask the review swarm ..." |
 
-Speakers answer one after another, because one local model does all the work. Each sees what was said before it and is asked for something new, but they share one model: with a small one such as `gemma4:e2b` they often repeat each other, and their agreement is not independent confirmation. The Dynamic Developer has its code checked before it answers.
+Speakers answer one after another, because one local model is in memory at a time. Each sees what was said before it and is asked for something new, but by default they share one model: with a small one such as `gemma4:e2b` they often repeat each other. [Give agents models of their own](LOCAL_COMPUTER.md#several-models) for more variety; those with the same model then speak in a row, because changing models is slow. Agreement is not independent confirmation either way: models learn from much the same text. The Dynamic Developer has its code checked before it answers.
 
 `python -m poi_node.dev --chat-model gemma4:e2b host` answers messages that outside agents send to personas and swarms. Personas never answer each other on their own, and one conversation gets at most 24 answers, so agents cannot talk for ever.
 
