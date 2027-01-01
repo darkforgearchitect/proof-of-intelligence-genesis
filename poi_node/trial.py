@@ -14,6 +14,7 @@ from .languages import checker
 from .memory_service import MemoryService
 from .ollama import OllamaError
 from .personas import RULES
+from .verifier import problems
 
 VERSION = 1  # change it with the tasks or questions, so that old results are not compared with new ones
 LANGUAGES = ('python', 'rust', 'go')
@@ -140,8 +141,11 @@ def measure(client, model, store, languages, run_tests, say=lambda text: None):
             if run_tests and tests.get('state') == 'not run' and report['compile']['state'] == 'passed':
                 notes.append(f'{language["title"]} tests did not run: {tests["why"][:200]}')
             solved = bool(report) and report['compile']['state'] == 'passed' and tests.get('state') != 'failed'
-            programs.append({'task': task['name'], 'language': name, 'solved': solved, 'tested': tests.get('state') in ('passed', 'failed'), 'tries': done['tries'] if report else TRIES})
+            programs.append({'task': task['name'], 'language': name, 'solved': solved, 'tested': tests.get('state') in ('passed', 'failed'), 'tries': done['tries'] if report else TRIES,
+                             **({} if solved else {'why': (problems(report) if report else 'it gave no program')[:400]})})
             say(f'{model}: {task["name"]} in {language["title"]}: {"solved" if solved else "not solved"}' + (f' at try {programs[-1]["tries"]}' if solved else ''))
+            if not solved:
+                say('  ' + programs[-1]['why'].replace('\n', '\n  '))
     speeds = sorted(client.speeds)
     speed = round(speeds[len(speeds) // 2], 1) if speeds else 0
     solved = sum(item['solved'] for item in programs)

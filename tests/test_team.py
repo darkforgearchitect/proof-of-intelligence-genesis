@@ -275,7 +275,9 @@ class TrialTests(Temporary):
 
     def test_wrong_answers_do_not_count(self):
         fake = self.serve(one={'reply': lambda asked: '```python\nprint("1a2b")\n```'})
-        self.assertEqual(self.dev(fake, 'trial', 'one', '--language', 'python', '--run-tests')[1]['results']['one:latest']['solved'], 0)
+        result = self.dev(fake, 'trial', 'one', '--language', 'python', '--run-tests')[1]['results']['one:latest']
+        self.assertEqual(result['solved'], 0)
+        self.assertIn("expected '12z', but it", result['programs'][0]['why'])
 
     def test_when_ollama_stops_nothing_is_recorded(self):
         def stop(asked):
