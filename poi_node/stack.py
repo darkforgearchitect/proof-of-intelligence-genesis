@@ -10,9 +10,9 @@ from . import intent as intents, project as rules_of
 from .conversation import converse
 from .developer import develop
 from .ollama import OllamaError
-from .personas import RULES, STACK
+from .personas import RULES, STACK, slug
 from .verifier import problems
-from .workshop import QUALITY, judge
+from .workshop import QUALITY, judge, relative
 
 OUTLINE = re.compile(r'^\s*(?:async def|def|class|function|const|export|func|fn|pub|impl|struct|type|CREATE|@\w+)\b.*|^[A-Z][A-Z_]+ = .*', re.MULTILINE)
 MOST_PLANNED = 10
@@ -51,11 +51,11 @@ def plan(service, crew, name, tries=3):
     shape = {'type': 'object', 'required': ['tasks'], 'properties': {'tasks': {'type': 'array', 'minItems': 1, 'maxItems': MOST_PLANNED, 'items': {
         'type': 'object', 'required': ['title', 'agent', 'task', 'needs', 'language'], 'properties': {
             'title': {'type': 'string'}, 'agent': {'type': 'string', 'enum': workers}, 'task': {'type': 'string'}, 'needs': {'type': 'array', 'items': {'type': 'integer'}},
-            'language': {'type': 'string', 'enum': ['none', *languages]}}}}}}
+            'language': {'type': 'string', 'enum': ['none', *languages]}, 'file': {'type': 'string'}}}}}}
     persona = service.personas.get('project-manager')
     messages = [{'role': 'system', 'content': f'{persona["instructions"]}\n\n{RULES}\n\nAgents: {", ".join(f"{worker} ({agents[worker]})" for worker in workers)}.\n\n'
                  f'Answer with JSON only: 3 to {MOST_PLANNED} tasks in working order. "task" says in one or two sentences what to make. "needs" lists the numbers of earlier tasks, counted from 1. '
-                 '"language" is the programming language when the result is one program file, else "none". Code is written by a developer or engineer, one file per task, and tested and reviewed afterwards.'},
+                 '"language" is the programming language when the result is one program file, else "none". "file" is where that program belongs, such as "stock.py", and empty otherwise. Code is written by a developer or engineer, one file per task, and tested and reviewed afterwards.'},
                 {'role': 'user', 'content': f'Project: {board["title"]}\nGoal: {board["goal"]}'}]
     for attempt in range(1, tries + 1):
         reply = ollama.post('/api/chat', {'model': model, 'messages': messages, 'stream': False, 'think': False, 'format': shape, 'options': {'num_predict': min(2000, ollama.context // 2), 'temperature': 0.2}})
@@ -68,6 +68,10 @@ def plan(service, crew, name, tries=3):
             for item in given:
                 language = item.pop('language', None)
                 language = None if language in (None, '', 'none') else language
+                item['title'] = item['title'].strip().rstrip('.')
+                file = item.pop('file', None)
+                if language:  # without a file, accepted work would not reach the workspace
+                    item['file'] = Path(relative(file or slug(item['title'])[:60].strip('-').replace('-', '_'))).with_suffix(service.languages.get(language)['extension']).as_posix()
                 tasks.append({**item, 'language': language, 'gates': ['compiles', 'secure'] if language else ['result']})
             service.projects.add(name, tasks, 'project-manager', list(agents), service.languages)
             return service.projects.status(name)

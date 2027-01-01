@@ -446,7 +446,7 @@ class StackTests(Temporary):
     def build(self, asked):
         if asked.get('format'):
             return json.dumps({'tasks': [{'title': 'Design', 'agent': 'software-architect', 'task': 'Describe the program', 'needs': [], 'language': 'none'},
-                                         {'title': 'Doubling', 'agent': 'backend-developer', 'task': 'Write double', 'needs': [1], 'language': 'python'}]})
+                                         {'title': 'Doubling.', 'agent': 'backend-developer', 'task': 'Write double', 'needs': [1], 'language': 'python'}]})
         text = ' '.join(message['content'] for message in asked['messages'])
         self.seen.append(text)
         return f'```python\n{DOUBLE}```' if 'Write double' in text and 'Your task is number 2' in text else 'One program reads n and prints twice its value.'
@@ -474,6 +474,7 @@ class StackTests(Temporary):
         self.assertEqual(dev('workshop', 'list', 'doubling')[1]['results'][0]['evidence'], '1 of 1 tests passed here')
         code, shown, _ = dev('project', 'accept', 'double-it', '1', '2', '--reviewer', 'Owner', '--why', 'read both')
         self.assertEqual((code, [task['state'] for task in shown['tasks']]), (0, ['accepted'] * 2))
+        self.assertEqual((folder/'doubling.py').read_text('utf-8'), DOUBLE)  # the plan named no file, so PoI did
         self.assertEqual(dev('project', 'close', 'double-it', '--reviewer', 'Owner', '--why', 'done')[1]['state'], 'done')
 
     def test_without_the_flag_nothing_is_started(self):
